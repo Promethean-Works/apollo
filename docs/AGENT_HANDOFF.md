@@ -1,1 +1,85 @@
+# Agent handoff
+
+Last updated: 2026-12-18, end of session 3 (Claude Code, Opus 5.5).
+
+## Current state
+
+- **Milestone A: done.** Docs, research, ADRs 0001–0006.
+- **Milestones B and C (the `prop-3d` vertical slice): built and verified on macOS arm64.** The owner asked
+  to "restructure or redo parts of the app to match the goal", which lifted the implementation pause.
+  - Core in `backend/tools/core/`: hardware, licensing, providers (+ registry), assets (library), pipeline
+    (engine), pipelines (`prop-3d` definition + package stage), validation, glb reader, procs, locate, storage.
+  - CLI: `hardware`, `provider`, `pipeline`, `asset` domains (see `docs/DEVELOPMENT.md` §2).
+  - Web app restructured around assets: `/` Studio home, `/assets`, `/assets/new`, `/assets/[id]`,
+    `/providers`; `/create` redirects. Old create wizard and quick-create removed.
+  - A real crate goes brief → Blender → processing → validation → Godot import → package (`exported`) from
+    both the CLI and the browser. KILN `bean` (skinned) also reaches `exported`.
+- **Found and fixed while testing in the browser (session 3):** jobs ignored their argv, light jobs never
+  launched, jobs never completed; new-asset page re-planned in a render loop. Viewer issues (KNOWN_ISSUES #16–18):
+  `components/model-viewer-three.tsx` retired in favor of `components/studio/glb-view.tsx` (plain three.js 0.168,
+  runs under React 19 without `@react-three/fiber` or `@react-three/drei`); `components/model-viewer.tsx`
+  deleted (unused); `components/turntable/` removed with it.
+
+## Session 2 (2026-12-18): KILN, PAGAN, SEGAN
+
+- Owner asked to add https://kiln3d.dev/, https://pagan.top/, https://segan.top/ as backends/integrations.
+  This was taken as approval for that piece only; the rest of the implementation pause still stands.
+- Added `backend/tools/core/providers/textart.py` (providers `kiln3d`, `pagan`, `segan`, registered in
+  `default_registry()`), `backend/tools/tests/test_textart.py` (9 tests: 6 contract, 3 real KILN builds,
+  pass here), Integrations entries in `lib/server/integrations.ts`, `docs/RESEARCH/text-compilers.md`,
+  capability rows in INTEGRATION_CONTRACT, KNOWN_ISSUES 14–15.
+- kiln-gen 0.35.0 was already installed (pipx). PAGAN and SEGAN are **not installed and never run**:
+  installing them (`pipx install pagan-gen segan-gen`) needs the owner's OK; then add real-build tests.
+- Not done: MCP servers for agent threads (`kiln-gen mcp --project <dir>`). It needs a decision on which
+  folder each tool's project lives in (likely inside the game repo → ask first).
+
+- gamedev-skills review: the 82 skills were already installed in the game repo. With the owner's OK:
+  updated them to `47ad654` (files + `skills-lock.json`, hashes computed with the algorithm in the
+  `skills` CLI README and checked against its test vectors and all 80 old entries), and rewrote the game's
+  `docs/06-technical/skill-catalog.md` for Unreal. Both are uncommitted in the game repo (branch
+  `atlas-clothes`, alongside the owner's own uncommitted work). In Apollo: ASSET_QUALITY §4 checks and
+  roadmap D9 (Steam disclosure).
+
+## Verification evidence (session 3, this machine)
+
+| Check | Result |
+|---|---|
+| `npm run typecheck` | pass |
+| `npm run lint` | exit 0 (warnings only) after retiring `model-viewer-three.tsx` and `model-viewer.tsx` |
+| `npx vitest run` | 21/21 |
+| `npx next build` | pass |
+| Python unittest | 48 tests OK, including real Blender 5.3 + Godot 4.7.2 crate run and session 2's KILN builds |
+| Browser (Chrome, dev server, `APOLLO_LIBRARY` = scratch folder) | created an asset, ran `prop-3d` from the UI → `exported`; viewer, validation, licence dialog, export list, home, providers pages render; no console errors |
+| `/api/assets/<id>/file` | serves version files; `../`, absolute paths and folder escapes → 403 |
+
+The browser test wrote only to a scratch library, never to `~/apollo/source-assets` (the game's folder).
+
+## Next steps (in order)
+
+1. Done this session (owner said yes): retired `model-viewer-three.tsx` + `model-viewer.tsx` + `turntable/`,
+   standardized on `glb-view.tsx` (plain three.js 0.168) under React 19.
+2. C6: one real Pixal3D image-to-3D run through `prop-3d` (`source=image`), ≈ 9 min, no download needed;
+   record it in `docs/RESEARCH/HARDWARE.md`.
+3. Preview thumbnails for asset cards (KNOWN_ISSUES #19) and showing interrupted versions (#20).
+4. Licence deny-list: add BRIA RMBG and the other disqualified models from `docs/RESEARCH/LICENSING.md`.
+5. CI workflow (KNOWN_ISSUES #13); Windows/Linux verification when machines are available.
+6. Milestone D per `docs/ROADMAP.md`.
+
+## Blockers / approvals needed
+
+- trellis.cpp weights (≈ 16.5 GB), BiRefNet, stable-diffusion.cpp, ComfyUI: owner's approval before download.
+- PAGAN/SEGAN install (session 2).
+- Nothing is committed yet; the owner has not asked for a commit.
+
+## Useful facts
+
+- Reference machine: Apple M1 Pro, 16 GB, macOS 27.3, Python 3.15.3, Node 26.14.
+- Pixal3D via AssetFurnace: `~/assetfurnace/.venv/bin/python ~/assetfurnace/scripts/pixal3d_generate.py <image> <out.glb> --seed N`;
+  a recorded run took 511 s here (`~/assetfurnace/test_character.provenance.json`).
+- Godot 4.7.2 exits 0 on failed imports: check logs and files.
+- Asset library: `APOLLO_LIBRARY`, else `<source_assets>/library` (`~/apollo/source-assets/library`). Use a scratch
+  `APOLLO_LIBRARY` for tests so nothing lands in the game's folder.
+- Packages are installed with pnpm (`node_modules/.pnpm`); `package-lock.json` is kept in step with
+  `npm install --package-lock-only --legacy-peer-deps` (npm refuses otherwise because of #17's peer conflict).
+- Turbopack dev can keep a stale server module after an edit changes a function's signature: restart the dev server.
 - Browser verification (see `docs/DEVELOPMENT.md` §6b): `await browser.open({name, url: "http://127.0.0.1:4851/<page>", headed: true, viewport: {width:1280, height:800}})`, then `tab.waitForUrl`, `tab.waitForText`, `tab.screenshot({fullPage:true})`, `read(shot + "?q=<question>")`, `tab.close`. Dev server runs on `PORT` (default 4851); a stale `next dev` may be on another port — check `.next/dev/logs/next-development.log` or `curl`.

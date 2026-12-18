@@ -1,4 +1,5 @@
 """CLI domains for the studio core: `hardware`, `provider`, `pipeline`, `asset`.
+
 Read commands take --json and print one JSON document (the web app reads these). `asset run`
 is long: the web app starts it as a job, and its log is the run's progress.
 """

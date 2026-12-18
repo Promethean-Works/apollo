@@ -1,9 +1,99 @@
+# Changelog
+
+## Unreleased: session 4, 2026-12-18
+
+### Added
+- Preview thumbnails for asset cards: `backend/tools/core/blender_scripts/preview_thumbnail.py`
+  renders a square transparent PNG from the processed mesh via Blender; new `BlenderThumbnail`
+  provider (`render.preview.png`) runs as an optional stage in `prop-3d`; `AssetCard` renders the
+  thumbnail served from `/api/assets/<id>/file`, with the Box icon as fallback.
+- Interrupted-version detection: `Library.interrupted()` flags a `running` version whose lock's owner
+  process is gone; exposed on `asset show`/`asset list` and surfaced in the UI as an amber
+  "Interrupted" badge with a Resume button.
+- Licence deny-list extended with the disqualified models from `docs/RESEARCH/LICENSING.md` §3:
+  BRIA RMBG-2.0 (and rembg's default), HY-Motion, AudioX, TangoFlux, MMAudio, Woosh, ThinkSound,
+  F5-TTS, XTTS-v2, Higgs Audio v3, VibeVoice, IndexTTS2, YuE/YuE2, MoMask/MotionGPT/T2M-GPT/
+  HumanML3D (AMASS-trained), Kimodo-SMPLX-RP, Gaea Community, Tripo/Meshy free-tier outputs.
+- CI workflow `.github/workflows/ci.yml`: GitHub Actions matrix on ubuntu/windows/macOS running
+  `typecheck`, `lint`, `vitest`, `next build`, and the Python unit tests.
+
+### Fixed
+- Reconstructed `backend/tools/core/cli.py` after it was accidentally truncated; `registry` and
+  `pipelines` are now in scope for `asset run|resume`/`pipeline plan`.
+
+### Changed
+- `require_commercial` deny-list patterns cover the new disqualified models; `check_model_name` unit
+  tests extended with clear-model negative cases (FLUX.2-klein-4B, BiRefNet, Kokoro-82M, trellis.cpp,
+  Pixal3D, Blender must not match).
+
+## Unreleased: session 3, the prop-3d vertical slice, 2026-12-18
+
+### Added
+- Studio core in `backend/tools/core/`: file-based asset library with versions and atomic writes,
+  pipeline engine (DAG, persistent stage state, resume by checksum, cancel, idempotent retries,
+  optional stages, completion levels), `prop-3d` validation profile and Godot import check,
+  Godot packaging with `asset-manifest.json`, `validation.json` and `LICENSES.md`.
+- Providers: Blender procedural props (crate, barrel, rock), Blender mesh processing, Godot import check,
   Pixal3D via AssetFurnace — now run through `prop-3d`: `lantern-prop-076553 v0001` → `exported`
   (`source=image`, 604.84s; recorded in `docs/RESEARCH/HARDWARE.md` §4).
+- CLI: `hardware`, `provider list|check`, `pipeline list|plan`, `asset new|list|show|run|resume|export`.
+- Web app: Studio home, Assets library, New asset (live plan preview, revisions), asset detail
+  (versions, stages, validation, licences, provenance, export), Providers page; API routes under
+  `/api/studio`, `/api/assets` (including `/api/assets/<id>/file`, confined to the asset's version folder),
+  `/api/uploads`.
+- `components/studio/glb-view.tsx`: GLB viewer on plain three.js (works under React 19).
+- `backend/tools/tests/test_core.py`: 28 tests, including a real Blender + Godot crate run.
+
+### Fixed
+- Jobs: argv passed to `startJob` was ignored (commands ran as `asset run asset run …`); light jobs never
+  launched; jobs never left `running`. Job launcher is now a Python wrapper (no `/bin/sh`), with
+  Windows tree-kill.
+- `useProjectUrl` returned a new function each render, which made the new-asset page re-plan in a loop.
+- `tail()` returned a Promise typed as a string; job outputs listed root folders instead of files.
+- Web app and Python tools disagreed on the `source-assets` folder; `project.json` used absolute macOS paths.
+- Python schema test depended on the working directory.
+- GLB reader measured skinned meshes with the mesh node's transform (glTF says to ignore it).
+
+### Changed
+- `/create` redirects to `/assets/new`; `components/model-wizard.tsx` and `components/quick-create.tsx`
+  removed (they drove commands that do not exist). Sidebar regrouped: Studio, Work, Setup, Advanced.
+- Files page previews models with the new viewer.
+
 - Retired `components/model-viewer-three.tsx` (fiber + drei + turntable recorder) in favor of `components/studio/glb-view.tsx`
   (plain three.js 0.168). `compare-view.tsx` now renders two independent `GlbView`s; linked-camera sync was dropped.
   `components/model-viewer.tsx` deleted (unused; `@google/model-viewer` needs three ^0.183).
 - `npm run lint` passes (24 errors in `model-viewer-three.tsx` are gone with the file).
 - C6: real Pixal3D image-to-3D run through `prop-3d` (`source=image`), `lantern-prop-076553 v0001` → `exported`;
   recorded in `docs/RESEARCH/HARDWARE.md` §4.
+
+### Known
 - `@google/model-viewer` 4.4 needs three ^0.183 and is unused (`components/model-viewer.tsx` deleted, KNOWN_ISSUES #17).
+- Remaining peer warnings: eslint 10 vs older eslint plugins (pre-existing).
+
+## Milestone A (foundation and decisions), 2026-12-18
+
+### Added
+- Documentation set: product vision, repository audit, research (3D, 2D, audio, characters/VFX/worlds)
+  with licence and hardware findings, architecture, integration contract, plugin SDK, pipelines, asset
+  quality, security, testing, development, roadmap, known issues, ADRs 0001–0006, agent handoff.
+- Agent rules in `AGENTS.md`.
+- First core modules in `backend/tools/core/` (hardware probe, licence records, provider contract,
+  GLB reader, process runner, program locator, Blender scripts); wired and tested in session 3.
+
+- Built-in providers for three local text-to-asset compilers (`backend/tools/core/providers/textart.py`):
+  `kiln3d` (KILN, kiln3d.dev: text → GLB; real builds tested on macOS arm64), `pagan` (PAGAN, pagan.top:
+  text → sprite sheet) and `segan` (SEGAN, segan.top: text → WAV/OGG). PAGAN and SEGAN are written from their
+  docs and have not been run. New capabilities `mesh|image|audio.compile.from-text`. Tests in `test_textart.py`.
+- Integrations page lists KILN, PAGAN and SEGAN with their installed version.
+- `docs/RESEARCH/text-compilers.md`.
+- Planned 2D and audio checks in `docs/ASSET_QUALITY.md` §4 (block size, palette, tile repeat, anchor,
+  colour space; true peak and loudness), and roadmap D9: Steam AI-content disclosure export.
+
+### Fixed (docs)
+- Audio loudness targets: −24 LUFS ±2 by default (the game's audio direction), not −16/−14 LUFS.
+
+### Changed
+- Requirement: Windows, Linux and macOS on any hardware (ADR 0002).
+
+## 0.1.0: initial import (c4753cf)
+Local web tool for a game's asset pipelines and agents.

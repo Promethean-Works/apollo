@@ -1,3 +1,97 @@
+"""Studio core: licensing, hardware, GLB reader, provider assessment, library, pipeline engine.
+
+Mock providers prove the engine's behaviour; they are not evidence that any real tool works.
+The real-tool tests at the bottom run only where Blender and Godot are installed.
+"""
+
+import json
+import os
+import struct
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from tools.core import glb, licensing, storage
+from tools.core.assets import Library
+from tools.core.hardware import Accelerator, Hardware
+from tools.core.licensing import LicenceRecord, combine, worst
+from tools.core.pipeline import ParamSpec, Pipeline, PlanError, Stage, run, validate_dag
+from tools.core.providers import (EXTERNAL, NOT_INSTALLED, OTHER_MACHINE, REDUCED, SUITABLE, UNSUPPORTED, Capability,
+                                  Provider, ProviderStatus, Registry, Requirements, StageOutput, assess, default_registry)
+
+
+# --- a tiny GLB writer for fixtures ---------------------------------------------------------------
+
+def make_glb(path: Path, positions, indices, *, normals=True, uvs=True, material=True, node=None,
+             extra_doc=None, bad_index=False) -> Path:
+    pos = b"".join(struct.pack("<3f", *p) for p in positions)
+    idx = b"".join(struct.pack("<H", i) for i in indices)
+    if bad_index:
+        idx = idx[:-2] + struct.pack("<H", 999)
+    nrm = b"".join(struct.pack("<3f", 0, 1, 0) for _ in positions)
+    uv = b"".join(struct.pack("<2f", 0, 0) for _ in positions)
+    pad = lambda b: b + b"\x00" * ((4 - len(b) % 4) % 4)  # noqa: E731
+    chunks = [pad(pos), pad(idx)] + ([pad(nrm)] if normals else []) + ([pad(uv)] if uvs else [])
+    views, offset = [], 0
+    for c in chunks:
+        views.append({"buffer": 0, "byteOffset": offset, "byteLength": len(c)})
+        offset += len(c)
+    lo = [min(p[i] for p in positions) for i in range(3)]
+    hi = [max(p[i] for p in positions) for i in range(3)]
+    accessors = [{"bufferView": 0, "componentType": 5126, "count": len(positions), "type": "VEC3", "min": lo, "max": hi},
+                 {"bufferView": 1, "componentType": 5123, "count": len(indices), "type": "SCALAR"}]
+    attrs = {"POSITION": 0}
+    if normals:
+        accessors.append({"bufferView": 2, "componentType": 5126, "count": len(positions), "type": "VEC3"})
+        attrs["NORMAL"] = len(accessors) - 1
+    if uvs:
+        accessors.append({"bufferView": len(views) - 1, "componentType": 5126, "count": len(positions), "type": "VEC2"})
+        attrs["TEXCOORD_0"] = len(accessors) - 1
+    prim = {"attributes": attrs, "indices": 1}
+    doc = {"asset": {"version": "2.0", "generator": "apollo-test"}, "buffers": [{"byteLength": offset}],
+           "bufferViews": views, "accessors": accessors, "meshes": [{"primitives": [prim]}],
+           "nodes": [{"mesh": 0, **(node or {})}], "scenes": [{"nodes": [0]}], "scene": 0}
+    if material:
+        doc["materials"] = [{"name": "m"}]
+        prim["material"] = 0
+    doc.update(extra_doc or {})
+    js = json.dumps(doc).encode()
+    js += b" " * ((4 - len(js) % 4) % 4)
+    binary = b"".join(chunks)
+    out = struct.pack("<III", 0x46546C67, 2, 12 + 8 + len(js) + 8 + len(binary))
+    out += struct.pack("<II", len(js), 0x4E4F534A) + js + struct.pack("<II", len(binary), 0x004E4942) + binary
+    path.write_bytes(out)
+    return path
+
+
+BOX = [(-0.5, 0, -0.5), (0.5, 0, -0.5), (0.5, 0, 0.5), (-0.5, 0, 0.5), (0, 1, 0)]
+BOX_IDX = [0, 1, 4, 1, 2, 4, 2, 3, 4, 3, 0, 4, 0, 2, 1, 0, 3, 2]
+
+
+class LicensingTest(unittest.TestCase):
+    def test_worst_and_unknown_default(self):
+        self.assertEqual(worst([]), "unknown")
+        self.assertEqual(worst(["commercial-clear", "conditional"]), "conditional")
+        self.assertEqual(worst(["commercial-clear", "territory-restricted", "unknown"]), "territory-restricted")
+
+    def test_clear_needs_evidence(self):
+        with self.assertRaises(ValueError):
+            LicenceRecord("x", "commercial-clear")
+        LicenceRecord("x", "commercial-clear", source_url="https://example.com", verified_on="2026-12-18")
+
+    def test_combine(self):
+        tool = LicenceRecord("Blender", "not-applicable")
+        self.assertEqual(combine([tool])["classification"], "not-applicable")
+        self.assertEqual(combine([])["classification"], "unknown")
+        mixed = combine([tool, LicenceRecord("w", "conditional", conditions=["Built with X"])])
+        self.assertEqual(mixed["classification"], "conditional")
+        self.assertEqual(mixed["conditions"], ["Built with X"])
+        self.assertTrue(combine([LicenceRecord("h", "territory-restricted")])["blocked"])
+
+    def test_deny_list_names(self):
+        self.assertIsNotNone(licensing.check_model_name("tencent/Hunyuan3D-2"))
+        self.assertIsNone(licensing.check_model_name("FLUX.2-klein-4B"))
         # models newly added to the deny-list
         blocked = ["bria-rmbg", "rmbg-2", "hy-motion", "AudioX", "tangoflux", "mmaudio", "woosh",
                    "thinksound", "f5-tts", "xtts-v2", "higgs audio", "vibevoice", "indextts",
@@ -9,6 +103,304 @@
         clear = ["FLUX.2-klein-4B", "BiRefNet", "Kokoro-82M", "trellis.cpp", "Pixal3D", "blender"]
         for name in clear:
             self.assertIsNone(licensing.check_model_name(name), f"{name!r} should be clear")
+
+
+class GlbReaderTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+
+    def test_measures_a_simple_mesh(self):
+        r = glb.read(make_glb(self.tmp / "a.glb", BOX, BOX_IDX))
+        self.assertEqual(r.triangles, 6)
+        self.assertEqual(r.vertices, 5)
+        self.assertEqual(r.size, [1.0, 1.0, 1.0])
+        self.assertEqual(r.errors, [])
+
+    def test_node_transform_moves_bounds(self):
+        r = glb.read(make_glb(self.tmp / "b.glb", BOX, BOX_IDX, node={"translation": [0, 2, 0], "scale": [2, 2, 2]}))
+        self.assertEqual(r.bounds_min[1], 2.0)
+        self.assertEqual(r.size[1], 2.0)
+
+    def test_out_of_range_index_is_an_error(self):
+        r = glb.read(make_glb(self.tmp / "c.glb", BOX, BOX_IDX, bad_index=True))
+        self.assertTrue(any("index" in e for e in r.errors))
+
+    def test_not_a_glb(self):
+        (self.tmp / "d.glb").write_bytes(b"hello world, not a glb at all")
+        with self.assertRaises(glb.GlbError):
+            glb.read(self.tmp / "d.glb")
+
+
+class ValidationTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+
+    def test_good_prop_passes(self):
+        from tools.core.validation import validate_prop_3d
+        r = validate_prop_3d(make_glb(self.tmp / "a.glb", BOX, BOX_IDX), {"max_triangles": 100, "target_height_m": 1.0})
+        self.assertTrue(r.passed, [c for c in r.checks if c.status == "fail"])
+
+    def test_budget_height_and_external_texture_fail(self):
+        from tools.core.validation import validate_prop_3d
+        extra = {"images": [{"uri": "albedo.png"}], "textures": [{"source": 0}]}
+        r = validate_prop_3d(make_glb(self.tmp / "b.glb", BOX, BOX_IDX, extra_doc=extra),
+                             {"max_triangles": 3, "target_height_m": 2.0})
+        failed = {c.id for c in r.checks if c.status == "fail" and c.severity == "error"}
+        self.assertEqual(failed, {"mesh.triangles", "scale.height", "texture.external"})
+        self.assertFalse(r.passed)
+
+    def test_godot_verdict_ignores_exit_code_and_fails_without_imported_files(self):
+        from tools.core.validation import validate_godot_import
+        # What Godot 4.7.2 leaves after a failed import that still exits 0: no imported scene, errors in the log.
+        bad = validate_godot_import({"exit_code": 0, "imported_files": [], "load": {}, "errors": ["ERROR: glTF: invalid header"]}, 1.0)
+        self.assertFalse(bad.passed)
+        self.assertEqual({c.id for c in bad.checks if c.status == "fail" and c.severity == "error"},
+                         {"godot.import", "godot.load", "godot.meshes"})
+        good = validate_godot_import({"imported_files": ["asset.glb-1.scn"], "errors": [],
+                                      "load": {"loaded": True, "meshes": 1, "aabb": [[-0.5, 0, -0.5, 1, 1, 1]]}}, 1.0)
+        self.assertTrue(good.passed, [c for c in good.checks if c.status == "fail"])
+
+    def test_missing_normals_is_a_warning_only(self):
+        from tools.core.validation import validate_prop_3d
+        r = validate_prop_3d(make_glb(self.tmp / "c.glb", BOX, BOX_IDX, normals=False), {})
+        self.assertTrue(r.passed)
+        self.assertEqual(r.counts()["warning"], 1)
+
+
+def hw(**kw) -> Hardware:
+    base = dict(os="macos", os_version="27", arch="arm64", cpu="M1", cpu_count=8, memory_gb=16.0, unified_memory=True,
+                accelerators=[Accelerator("metal", "Apple GPU", None, "test")])
+    base.update(kw)
+    return Hardware(**base)
+
+
+class FakeProvider(Provider):
+    kind = "local-process"
+    homepage = "test"
+    licences: list = []
+
+    def __init__(self, pid="fake", cap="test.make", req=None, installed=True, behaviour=None, remote=False, licences=None):
+        self.id, self.name = pid, pid
+        self.capabilities = [Capability(cap, "test")]
+        self.requirements = req or Requirements()
+        self._installed = installed
+        self.behaviour = behaviour or (lambda ctx: None)
+        self.remote = remote
+        self.licences = licences or []
+        self.calls = 0
+
+    def detect(self):
+        return ProviderStatus(self._installed, "1", missing=[] if self._installed else ["absent"])
+
+    def run(self, ctx):
+        self.calls += 1
+        self.behaviour(ctx)
+        out = ctx.work_dir / "out.txt"
+        out.write_text(f"{self.id} {ctx.params}")
+        return StageOutput({"out": out}, kinds={"out": "text"}, seed=ctx.params.get("seed"))
+
+
+class AssessTest(unittest.TestCase):
+    def test_levels(self):
+        h = hw()
+        self.assertEqual(assess(FakeProvider(), h, ProviderStatus(True)).level, SUITABLE)
+        self.assertEqual(assess(FakeProvider(), h, ProviderStatus(False, missing=["x"])).level, NOT_INSTALLED)
+        cuda = FakeProvider(req=Requirements(accelerators=("cuda",)))
+        self.assertEqual(assess(cuda, h, ProviderStatus(True)).level, OTHER_MACHINE)
+        win_only = FakeProvider(req=Requirements(os=("windows",)))
+        self.assertEqual(assess(win_only, h, ProviderStatus(True)).level, OTHER_MACHINE)
+        big = FakeProvider(req=Requirements(min_memory_gb=32))
+        self.assertEqual(assess(big, h, ProviderStatus(True)).level, OTHER_MACHINE)
+        rec = FakeProvider(req=Requirements(recommended_memory_gb=32))
+        self.assertEqual(assess(rec, h, ProviderStatus(True)).level, REDUCED)
+        self.assertEqual(assess(FakeProvider(remote=True), h, ProviderStatus(True)).level, EXTERNAL)
+        blocked = FakeProvider(licences=[LicenceRecord("w", "territory-restricted")])
+        self.assertEqual(assess(blocked, h, ProviderStatus(True)).level, UNSUPPORTED)
+
+    def test_nvidia_box_meets_cuda(self):
+        h = hw(os="windows", unified_memory=False, accelerators=[Accelerator("cuda", "RTX", 12.0, "nvidia-smi")])
+        p = FakeProvider(req=Requirements(accelerators=("cuda",), min_gpu_memory_gb=8))
+        self.assertEqual(assess(p, h, ProviderStatus(True)).level, SUITABLE)
+        p2 = FakeProvider(req=Requirements(accelerators=("cuda",), min_gpu_memory_gb=24))
+        self.assertEqual(assess(p2, h, ProviderStatus(True)).level, OTHER_MACHINE)
+
+
+class RegistryTest(unittest.TestCase):
+    def test_builtins_follow_the_contract(self):
+        reg = default_registry()
+        ids = [p.id for p in reg.all()]
+        self.assertEqual(len(ids), len(set(ids)))
+        for p in reg.all():
+            self.assertTrue(p.capabilities, p.id)
+            self.assertTrue(p.requirements.evidence, f"{p.id} must cite evidence for its requirements")
+            for lic in p.licences:
+                self.assertIn(lic.classification, licensing.CLASSIFICATIONS)
+            status = p.detect()
+            self.assertIsInstance(status, ProviderStatus)
+
+    def test_plugins_only_from_env(self):
+        from tools.core.plugins import load_plugins
+        reg = Registry()
+        with mock.patch.dict(os.environ, {"APOLLO_PLUGINS": ""}):
+            self.assertEqual(load_plugins(reg), [])
+        with mock.patch.dict(os.environ, {"APOLLO_PLUGINS": "no_such_module:Thing"}):
+            self.assertEqual(load_plugins(reg), [])
+
+
+class StorageTest(unittest.TestCase):
+    def test_lock_is_exclusive_and_stale_locks_are_taken(self):
+        d = Path(tempfile.mkdtemp())
+        with storage.FileLock(d / ".lock"):
+            with self.assertRaises(storage.Locked):
+                with storage.FileLock(d / ".lock"):
+                    pass
+        (d / ".lock").write_text("999999 0")  # a pid that is not running
+        with storage.FileLock(d / ".lock"):
+            pass
+
+    def test_atomic_write_leaves_no_temp(self):
+        d = Path(tempfile.mkdtemp())
+        storage.write_json(d / "a.json", {"x": 1})
+        self.assertEqual([p.name for p in d.iterdir()], ["a.json"])
+
+
+def two_stage(provider_a="a", provider_b="b") -> Pipeline:
+    def build(p):
+        return [Stage("make", capability="test.make", provider=provider_a, params={"seed": p.get("seed")}, marks="generated"),
+                Stage("finish", capability="test.finish", provider=provider_b, inputs={"src": "make:out"}, marks="processed",
+                      retries=p.get("retries", 0), idempotent=p.get("idempotent", True))]
+    return Pipeline("two", "Two", "prop", "test", [ParamSpec("seed", "Seed")], build, "finish:out")
+
+
+class EngineTest(unittest.TestCase):
+    def setUp(self):
+        self.lib = Library(Path(tempfile.mkdtemp()))
+        self.asset = self.lib.create("Thing")
+        self.probe = mock.patch("tools.core.pipeline.probe", return_value=hw())
+        self.probe.start()
+
+    def tearDown(self):
+        self.probe.stop()
+
+    def registry(self, a=None, b=None):
+        reg = Registry()
+        reg.register(a or FakeProvider("a", "test.make"))
+        reg.register(b or FakeProvider("b", "test.finish"))
+        return reg
+
+    def go(self, reg, params=None, pipe=None):
+        pipe = pipe or two_stage()
+        v = self.lib.new_version(self.asset["id"], pipe.id, params or {"seed": 3})
+        return run(self.lib, self.asset["id"], v["version"], pipe, reg, log=lambda m: None)
+
+    def test_completes_with_provenance(self):
+        rec = self.go(self.registry())
+        self.assertEqual(rec["status"], "completed")
+        self.assertEqual(rec["level"], "processed")
+        art = rec["artifacts"]["finish:out"]
+        self.assertEqual(art["parents"], ["make:out"])
+        self.assertEqual(len(art["sha256"]), 64)
+        self.assertEqual(rec["artifacts"]["make:out"]["seed"], 3)
+        self.assertEqual(rec["licence"]["classification"], "unknown")  # nobody declared anything
+
+    def test_licences_flow_from_parents(self):
+        a = FakeProvider("a", "test.make", licences=[LicenceRecord("weights", "conditional", conditions=["credit"])])
+        rec = self.go(self.registry(a=a))
+        self.assertEqual(rec["artifacts"]["finish:out"]["licence"]["classification"], "conditional")
+        self.assertEqual(rec["licence"]["conditions"], ["credit"])
+
+    def test_failure_stops_and_resume_skips_done_stages(self):
+        state = {"fail": True}
+
+        def flaky(ctx):
+            if state["fail"]:
+                raise RuntimeError("boom")
+        a, b = FakeProvider("a", "test.make"), FakeProvider("b", "test.finish", behaviour=flaky)
+        reg = self.registry(a, b)
+        rec = self.go(reg)
+        self.assertEqual(rec["status"], "failed")
+        self.assertIn("boom", rec["error"])
+        self.assertEqual(rec["level"], "generated")
+        state["fail"] = False
+        rec2 = run(self.lib, self.asset["id"], rec["version"], two_stage(), reg, log=lambda m: None)
+        self.assertEqual(rec2["status"], "completed")
+        self.assertEqual(a.calls, 1, "the completed stage must not run again")
+        self.assertEqual(b.calls, 2)
+
+    def test_changed_output_is_rebuilt_on_resume(self):
+        a = FakeProvider("a", "test.make")
+        reg = self.registry(a)
+        rec = self.go(reg)
+        out = self.lib.version_dir(self.asset["id"], rec["version"]) / rec["artifacts"]["make:out"]["path"]
+        out.write_text("tampered")
+        run(self.lib, self.asset["id"], rec["version"], two_stage(), reg, log=lambda m: None)
+        self.assertEqual(a.calls, 2)
+
+    def test_retries_only_when_idempotent(self):
+        b = FakeProvider("b", "test.finish", behaviour=lambda ctx: (_ for _ in ()).throw(RuntimeError("x")))
+        self.go(self.registry(b=b), {"retries": 2})
+        self.assertEqual(b.calls, 3)
+        b2 = FakeProvider("b", "test.finish", behaviour=lambda ctx: (_ for _ in ()).throw(RuntimeError("x")))
+        self.go(self.registry(b=b2), {"retries": 2, "idempotent": False})
+        self.assertEqual(b2.calls, 1)
+
+    def test_cancel_between_stages(self):
+        flag = {"on": False}
+
+        def stop(ctx):
+            flag["on"] = True
+        a = FakeProvider("a", "test.make", behaviour=stop)
+        pipe = two_stage()
+        v = self.lib.new_version(self.asset["id"], pipe.id, {})
+        rec = run(self.lib, self.asset["id"], v["version"], pipe, self.registry(a), cancelled=lambda: flag["on"], log=lambda m: None)
+        self.assertEqual(rec["status"], "cancelled")
+        self.assertNotIn("finish", {k for k, s in rec["stages"].items() if s.get("status") == "completed"})
+
+    def test_plan_refuses_unusable_providers(self):
+        rec = self.go(self.registry(a=FakeProvider("a", "test.make", installed=False)))
+        self.assertEqual(rec["status"], "failed")
+        self.assertIn("not-installed", rec["error"])
+        rec = self.go(self.registry(a=FakeProvider("a", "test.make", remote=True)))
+        self.assertIn("allow-remote", rec["error"])
+
+    def test_dag_checks(self):
+        with self.assertRaises(PlanError):
+            validate_dag([Stage("x", capability="c", inputs={"i": "later:out"}), Stage("later", capability="c")])
+        with self.assertRaises(PlanError):
+            validate_dag([Stage("x", capability="c"), Stage("x", capability="c")])
+
+    def test_library_ids_cannot_escape(self):
+        with self.assertRaises(KeyError):
+            self.lib.get("../../etc")
+
+
+BLENDER = default_registry().get("blender-procedural").detect().installed
+GODOT = default_registry().get("godot-import").detect().installed
+
+
+@unittest.skipUnless(BLENDER, "Blender not installed")
+class RealProp3dTest(unittest.TestCase):
+    """End to end with real Blender (and Godot when present). Takes ~10 s."""
+
+    def test_crate_pipeline(self):
+        from tools.core import pipelines
+        lib = Library(Path(tempfile.mkdtemp()))
+        asset = lib.create("Test crate")
+        v = lib.new_version(asset["id"], "prop-3d", {"source": "procedural", "recipe": "crate", "seed": 3,
+                                                     "target_height_m": "0.75", "max_triangles": "5000", "name": "Test crate"})
+        rec = run(lib, asset["id"], v["version"], pipelines.get("prop-3d"), default_registry(), log=lambda m: None)
+        self.assertEqual(rec["status"], "completed", rec.get("error"))
+        self.assertTrue(rec["validation"]["passed"])
+        self.assertEqual(rec["level"], "engine-verified" if not rec["exported"] else rec["level"])
+        self.assertEqual(rec["level"], "exported" if GODOT else "validated")
+        self.assertEqual(rec["licence"]["classification"], "not-applicable")
+        pkg = lib.asset_dir(asset["id"]) / "exports" / "godot" / v["version"] / "test-crate"
+        self.assertTrue((pkg / "test-crate.glb").exists())
+        self.assertTrue((pkg / "LICENSES.md").exists())
+        manifest = json.loads((pkg / "test-crate.asset-manifest.json").read_text())
+        self.assertEqual(manifest["artifacts"]["process:mesh"]["sha256"], storage.sha256(pkg / "test-crate.glb"))
+
+
 class InterruptedTest(unittest.TestCase):
     """A version whose lock owner process is gone was interrupted, not still running."""
 
@@ -47,3 +439,6 @@ class InterruptedTest(unittest.TestCase):
         self.assertTrue(summary["latest_version"]["interrupted"])
         self.assertEqual(summary["latest_version"]["status"], "planned")
 
+
+if __name__ == "__main__":
+    unittest.main()

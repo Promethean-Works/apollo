@@ -8,7 +8,6 @@ declare global {
     interface IntrinsicElements {
       group: any;
       primitive: any;
-  }
   { id: "neutral", name: "Neutral", preset: "neutral" },
   animationRef,
   skeletonRef,
@@ -28,7 +27,6 @@ declare global {
       animationRef.current.setAnimations(animations, scene);
   }, [scene, animations, cameras, onLoad, animationRef, skeletonRef, weightHeatmapRef]);
   const clockRef = useRef<THREE.Clock>(new THREE.Clock());
-  const [, forceUpdate] = useState(0);
   const setAnimations = (clips: THREE.AnimationClip[], root: THREE.Object3D) => {
     forceUpdate((n) => n + 1);
   const play = (clipName?: string) => {

@@ -58,8 +58,8 @@ The browser test wrote only to a scratch library, never to `~/apollo/source-asse
 
 1. Done this session (owner said yes): retired `model-viewer-three.tsx` + `model-viewer.tsx` + `turntable/`,
    standardized on `glb-view.tsx` (plain three.js 0.168) under React 19.
-2. C6: one real Pixal3D image-to-3D run through `prop-3d` (`source=image`), ≈ 9 min, no download needed;
-   record it in `docs/RESEARCH/HARDWARE.md`.
+2. C6 done: `lantern-prop-076553 v0001` → `exported` via `prop-3d` `source=image` (Pixal3D 581.74s → Blender 13.24s → Godot 8.36s;
+   total 604.84s); recorded in `docs/RESEARCH/HARDWARE.md` §4.
 3. Preview thumbnails for asset cards (KNOWN_ISSUES #19) and showing interrupted versions (#20).
 4. Licence deny-list: add BRIA RMBG and the other disqualified models from `docs/RESEARCH/LICENSING.md`.
 5. CI workflow (KNOWN_ISSUES #13); Windows/Linux verification when machines are available.

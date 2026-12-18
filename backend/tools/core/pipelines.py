@@ -1,0 +1,2 @@
+        Stage("preview", capability="render.preview.png", provider="blender-thumbnail", title="Preview thumbnail",
+              inputs={"mesh": "process:mesh"}, params={"size": 512}, timeout_s=600, optional=True),

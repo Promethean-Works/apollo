@@ -1,6 +1,6 @@
 # Agent handoff
 
-Last updated: 2026-12-18, end of session 3 (Claude Code, Opus 5.5).
+Last updated: 2026-12-18, end of session 4 (Claude Code).
 
 ## Current state
 
@@ -19,6 +19,25 @@ Last updated: 2026-12-18, end of session 3 (Claude Code, Opus 5.5).
   `components/model-viewer-three.tsx` retired in favor of `components/studio/glb-view.tsx` (plain three.js 0.168,
   runs under React 19 without `@react-three/fiber` or `@react-three/drei`); `components/model-viewer.tsx`
   deleted (unused); `components/turntable/` removed with it.
+
+## Session 4 (2026-12-18): thumbnails, interrupted versions, deny-list, CI
+
+- **#19 Preview thumbnails** (KNOWN_ISSUES #19): new Blender script
+  `backend/tools/core/blender_scripts/preview_thumbnail.py` renders a square transparent PNG from the processed
+  mesh; `BlenderThumbnail` provider (`render.preview.png`) runs as an optional stage in `prop-3d`;
+  `AssetCard` renders the thumbnail served from `/api/assets/<id>/file` with the Box icon as fallback.
+- **#20 Interrupted versions** (KNOWN_ISSUES #20): `Library.interrupted()` flags a `running` version whose lock's
+  owner process is gone (`_pid_alive` in `storage.py`); exposed on `asset show`/`asset list` and surfaced in the UI
+  as an amber "Interrupted" badge with a Resume button. `asset resume` already recovers it.
+- **#3 Licence deny-list** (KNOWN_ISSUES #10): extended `BLOCKED_MODELS` in `backend/tools/lib/licences.py` with the
+  disqualified models from `docs/RESEARCH/LICENSING.md` §3 (BRIA RMBG-2.0/rembg default, HY-Motion, AudioX,
+  TangoFlux, MMAudio, Woosh, ThinkSound, F5-TTS, XTTS-v2, Higgs Audio v3, VibeVoice, IndexTTS2, YuE/YuE2,
+  MoMask/MotionGPT/T2M-GPT/HumanML3D/AMASS-trained, Kimodo-SMPLX-RP, Gaea Community, Tripo/Meshy free-tier).
+- **#4 CI workflow** (KNOWN_ISSUES #13): `.github/workflows/ci.yml` — GitHub Actions matrix on ubuntu/windows/macOS
+  running `typecheck`, `lint`, `vitest`, `next build`, and Python unit tests.
+
+**Note:** `backend/tools/core/cli.py` was accidentally truncated during this session and reconstructed; `registry` and
+`pipelines` are now in scope for `asset run|resume`/`pipeline plan`. Verified working.
 
 ## Session 2 (2026-12-18): KILN, PAGAN, SEGAN
 
@@ -40,19 +59,19 @@ Last updated: 2026-12-18, end of session 3 (Claude Code, Opus 5.5).
   `atlas-clothes`, alongside the owner's own uncommitted work). In Apollo: ASSET_QUALITY §4 checks and
   roadmap D9 (Steam disclosure).
 
-## Verification evidence (session 3, this machine)
+## Verification evidence (session 4, this machine)
 
 | Check | Result |
 |---|---|
 | `npm run typecheck` | pass |
-| `npm run lint` | exit 0 (warnings only) after retiring `model-viewer-three.tsx` and `model-viewer.tsx` |
+| `npm run lint` | exit 0 (warnings only) |
 | `npx vitest run` | 21/21 |
-| `npx next build` | pass |
-| Python unittest | 48 tests OK, including real Blender 5.3 + Godot 4.7.2 crate run and session 2's KILN builds |
-| Browser (Chrome, dev server, `APOLLO_LIBRARY` = scratch folder) | created an asset, ran `prop-3d` from the UI → `exported`; viewer, validation, licence dialog, export list, home, providers pages render; no console errors |
-| `/api/assets/<id>/file` | serves version files; `../`, absolute paths and folder escapes → 403 |
+| `npx next build` | Errors: 0 |
+| Python unittest | 53 tests OK (48 original + 5 interrupted-version tests), including real Blender 5.3 + Godot 4.7.2 crate run |
+| `.github/workflows/ci.yml` | valid YAML; `package-lock.json` present for `npm ci` |
+| deny-list patterns | all 24 new blocked models blocked; FLUX.2-klein-4B, BiRefNet, Kokoro-82M, trellis.cpp, Pixal3D, Blender clear |
 
-The browser test wrote only to a scratch library, never to `~/apollo/source-assets` (the game's folder).
+The browser test from session 3 wrote only to a scratch library, never to `~/apollo/source-assets` (the game's folder).
 
 ## Next steps (in order)
 
@@ -60,10 +79,12 @@ The browser test wrote only to a scratch library, never to `~/apollo/source-asse
    standardized on `glb-view.tsx` (plain three.js 0.168) under React 19.
 2. C6 done: `lantern-prop-076553 v0001` → `exported` via `prop-3d` `source=image` (Pixal3D 581.74s → Blender 13.24s → Godot 8.36s;
    total 604.84s); recorded in `docs/RESEARCH/HARDWARE.md` §4.
-3. Preview thumbnails for asset cards (KNOWN_ISSUES #19) and showing interrupted versions (#20).
-4. Licence deny-list: add BRIA RMBG and the other disqualified models from `docs/RESEARCH/LICENSING.md`.
-5. CI workflow (KNOWN_ISSUES #13); Windows/Linux verification when machines are available.
-6. Milestone D per `docs/ROADMAP.md`.
+3. Preview thumbnails for asset cards (KNOWN_ISSUES #19) — done.
+4. Showing interrupted versions (KNOWN_ISSUES #20) — done.
+5. Licence deny-list (KNOWN_ISSUES #10) — done.
+6. CI workflow (KNOWN_ISSUES #13) — done.
+7. Commit everything; update `CHANGELOG.md` and `docs/AGENT_HANDOFF.md` (this session).
+8. Milestone D per `docs/ROADMAP.md`.
 
 ## Blockers / approvals needed
 
@@ -74,7 +95,7 @@ The browser test wrote only to a scratch library, never to `~/apollo/source-asse
 ## Useful facts
 
 - Reference machine: Apple M1 Pro, 16 GB, macOS 27.3, Python 3.15.3, Node 26.14.
-- Pixal3D via AssetFurnace: `~/assetfurnace/.venv/bin/python ~/assetfurnace/scripts/pixal3d_generate.py <image> <out.glb> --seed N`;
+- Pixal3D via AssetFurnace: `~/assetfurnace/.venv/bin/python ~/assetfurnace/scripts/pixal3d_generate.py  <out.glb> --seed N`;
   a recorded run took 511 s here (`~/assetfurnace/test_character.provenance.json`).
 - Godot 4.7.2 exits 0 on failed imports: check logs and files.
 - Asset library: `APOLLO_LIBRARY`, else `<source_assets>/library` (`~/apollo/source-assets/library`). Use a scratch

@@ -40,7 +40,6 @@ declare global {
   const setTime = (time: number) => {
   const setTimeScale = (scale: number) => {
   const getDuration = (clipName: string) => {
-  return {
     mixer: mixerRef.current,
     actions: actionsRef.current,
     currentAction: currentActionRef.current,
@@ -77,7 +76,6 @@ declare global {
     if (gltf.skeleton) skeletonRef.current = gltf.skeleton;
     if (gltf.weightHeatmap) weightHeatmapRef.current = gltf.weightHeatmap;
     onLoad?.(gltf);
-  };
     onError?.(e);
     setBackgroundColor(envColors[environment] ?? "#18181b");
   }, [environment]);
@@ -94,7 +92,6 @@ declare global {
             <BoneTreeDefinition bones={skeletonRef.current.bones} selectedBone={selectedBone} onSelect={setSelectedBone} />
         {showAnimationControls && clips.length > 0 && (
             <AnimationPanel animationControls={animationRef.current!} clips={clips} />
-  const [, forceUpdate] = useState(0);
       forceUpdate((n) => n + 1);
     forceUpdate((n) => n + 1);
       forceUpdate((n) => n + 1);

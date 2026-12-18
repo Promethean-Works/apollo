@@ -1,9 +1,9 @@
 import "server-only";
-import { createReadStream, existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "fs";
-import { spawn } from "child_process";
+import { createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "fs";
+import { spawn, spawnSync } from "child_process";
 import path from "path";
 import { projectConfigPath } from "@/lib/projects";
-import { dataDir, repoRoot, TOOLS_PYTHONPATH, outputRoots } from "./paths";
+import { dataDir, PYTHON, repoRoot, TOOLS_PYTHONPATH, outputRoots, walkDir } from "./paths";
 import type { Job, JobKind, JobOutputs, OutputFile, FollowUp } from "@/lib/types";
 import type { Lane } from "@/lib/lanes";
 
@@ -11,7 +11,7 @@ export function jobsDir(project = "default"): string {
   return path.join(dataDir(project), "jobs");
 }
 
-const WRAPPER = '"$@" > "$JOB_DIR/log" 2>&1; echo $? > "$JOB_DIR/exit"';
+const IS_WINDOWS = process.platform === "win32";
 
 export function jobDir(id: string, project = "default"): string {
   return path.join(jobsDir(project), id);
@@ -36,27 +36,31 @@ function writeRecord(job: Job, project: string): void {
   writeFileSync(path.join(dir, "record.json"), JSON.stringify(job, null, 2));
 }
 
-export function tail(file: string, bytes = 8192): string {
+/** The last `bytes` of a file, as text ("" when it does not exist). */
+export async function tail(file: string, bytes = 8192): Promise<string> {
   if (!existsSync(file)) return "";
   const size = statSync(file).size;
+  if (size === 0) return "";
   const start = Math.max(0, size - bytes);
-  const stream = createReadStream(file, { start, end: size - 1 });
-  let out = "";
   return new Promise<string>((resolve) => {
+    let out = "";
+    const stream = createReadStream(file, { start, end: size - 1 });
     stream.on("data", (chunk) => (out += chunk.toString()));
     stream.on("end", () => resolve(out));
     stream.on("error", () => resolve(""));
-  }) as unknown as string;
+  });
 }
 
 /** Start the process for a job that is ready to run. */
 export function launch(job: Job, project: string, env: Record<string, string> = {}): Job {
   const dir = jobDir(job.id, project);
   writeFileSync(path.join(dir, "log"), "", { flag: "a" });
-  const child = spawn("/bin/sh", ["-c", WRAPPER, "sh", ...job.argv], {
+  // tools.lib.runjob writes the log and the exit code on every OS (no /bin/sh), and outlives this server.
+  const child = spawn(PYTHON, ["-m", "tools.lib.runjob", dir, "--", ...job.argv], {
     cwd: repoRoot(project),
     detached: true,
     stdio: "ignore",
+    windowsHide: true,
     env: {
       ...process.env,
       ...env,
@@ -112,12 +116,11 @@ export async function startJob(opts: {
 }): Promise<Job> {
   const projectName = opts.project ?? "default";
   const id = newId();
-  const argv = opts.args ? [...(opts.command ?? []), ...opts.args] : opts.command ?? [];
   const job: Job = {
     id,
     kind: opts.kind,
     title: opts.title,
-    argv,
+    argv: opts.argv,
     lane: opts.lane,
     threadId: opts.threadId,
     status: "queued",
@@ -126,7 +129,11 @@ export async function startJob(opts: {
     next: [],
     parentId: opts.parentId,
   };
+  mkdirSync(jobDir(id, projectName), { recursive: true });
   writeRecord(job, projectName);
+  // Light work starts now; heavy work waits for the scheduler's one-at-a-time queue (unless forced).
+  if (opts.lane !== "heavy" || opts.force) return launch(job, projectName, opts.env ?? {});
+  if (opts.env) writeFileSync(path.join(jobDir(id, projectName), "env.json"), JSON.stringify(opts.env));
   return job;
 }
 
@@ -143,13 +150,33 @@ export function allJobIds(project = "default"): string[] {
   return readdirSync(dir).filter((f) => existsSync(path.join(dir, f, "record.json")));
 }
 
-export function readJob(id: string, project = "default", opts: { light?: boolean } = {}): Job | null {
+/**
+ * A job's record, brought up to date: a running job whose wrapper wrote an exit code has ended
+ * (completed on 0, else failed); one whose process is gone without an exit code is "lost".
+ */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- callers pass { light } (kept for compatibility)
+export function readJob(id: string, project = "default", _opts: { light?: boolean } = {}): Job | null {
+  let job: Job;
   try {
-    const raw = readFileSync(path.join(jobDir(id, project), "record.json"), "utf8");
-    return JSON.parse(raw);
+    job = JSON.parse(readFileSync(path.join(jobDir(id, project), "record.json"), "utf8"));
   } catch {
     return null;
   }
+  if (job.status !== "running" && job.status !== "cancelled") return job;
+  const exitFile = path.join(jobDir(id, project), "exit");
+  if (existsSync(exitFile)) {
+    if (job.exitCode !== undefined && job.exitCode !== null) return job;
+    const code = Number.parseInt(readFileSync(exitFile, "utf8").trim(), 10);
+    job.exitCode = Number.isNaN(code) ? null : code;
+    if (job.status === "running") job.status = code === 0 ? "completed" : "failed";
+    job.endedAt = job.endedAt ?? statSync(exitFile).mtime.toISOString();
+    writeRecord(job, project);
+  } else if (job.status === "running" && job.pid && !alive(job.pid)) {
+    job.status = "lost";
+    job.endedAt = new Date().toISOString();
+    writeRecord(job, project);
+  }
+  return job;
 }
 
 export async function listJobs(project: string, filter?: { kind?: JobKind; limit?: number; threadId?: string }): Promise<Job[]> {
@@ -172,10 +199,15 @@ export async function cancelJob(id: string, project = "default"): Promise<Job | 
   const job = readJob(id, project);
   if (!job) return null;
   if (job.pid && alive(job.pid)) {
-    try {
-      process.kill(-job.pid);
-    } catch {
-      try { process.kill(job.pid); } catch {}
+    if (IS_WINDOWS) {
+      // The whole tree; runjob still records the exit code if it survives long enough.
+      spawnSync("taskkill", ["/PID", String(job.pid), "/T", "/F"], { windowsHide: true });
+    } else {
+      try {
+        process.kill(-job.pid, "SIGTERM"); // the job's process group: the wrapper and everything it started
+      } catch {
+        try { process.kill(job.pid, "SIGTERM"); } catch {}
+      }
     }
   }
   job.status = "cancelled";
@@ -184,18 +216,26 @@ export async function cancelJob(id: string, project = "default"): Promise<Job | 
   return job;
 }
 
-export async function jobOutputs(job: Job, project = "default", _limit = 300): Promise<JobOutputs> {
-  const roots = outputRoots(project);
-  const rootList = Array.isArray(roots) ? roots : [roots];
+/** Files under the output roots written while the job ran (by modification time), newest first. */
+export async function jobOutputs(job: Job, project = "default", limit = 300): Promise<JobOutputs> {
+  const from = job.startedAt ? Date.parse(job.startedAt) - 1000 : Date.now();
+  const until = job.endedAt ? Date.parse(job.endedAt) + 2000 : Infinity;
   const out: OutputFile[] = [];
-  for (const root of rootList) {
+  for (const root of outputRoots(project)) {
     const base = typeof root === "string" ? path.join(repoRoot(project), root) : root.absolute;
     if (!existsSync(base)) continue;
-    for (const f of readdirSync(base)) {
-      const full = path.join(base, f);
-      const st = statSync(full);
-      out.push({ path: full, size: st.size, mtime: st.mtimeMs.toString() });
+    try {
+      for await (const full of walkDir(base, 8)) {
+        if (path.basename(full).startsWith(".")) continue;
+        const st = statSync(full, { throwIfNoEntry: false });
+        if (!st || st.mtimeMs < from || st.mtimeMs > until) continue;
+        out.push({ path: full, size: st.size, mtime: st.mtimeMs.toString() });
+        if (out.length >= limit * 4) break;
+      }
+    } catch {
+      continue;
     }
   }
-  return { files: out, method: "scan" };
+  out.sort((a, b) => Number(b.mtime) - Number(a.mtime));
+  return { files: out.slice(0, limit), method: "scan" };
 }

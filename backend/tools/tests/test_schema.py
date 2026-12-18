@@ -4,6 +4,7 @@ import json
 import subprocess
 import sys
 import unittest
+from pathlib import Path
 
 from tools.lib.paths import REPO_ROOT
 from tools.lib.schema import schema
@@ -22,7 +23,7 @@ class SchemaTest(unittest.TestCase):
             self.assertIn(domain, names)
 
     def test_command_line_prints_json(self):
-        out = subprocess.run([sys.executable, "-m", "tools.lib.schema"], cwd=REPO_ROOT(),
+        out = subprocess.run([sys.executable, "-m", "tools.lib.schema"], cwd=Path(__file__).resolve().parents[2],
                              capture_output=True, text=True, check=True).stdout
         self.assertEqual(json.loads(out)["commands"][0]["path"], [json.loads(out)["commands"][0]["name"]])
 

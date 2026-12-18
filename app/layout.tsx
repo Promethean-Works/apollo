@@ -11,8 +11,8 @@ const sans = Geist({ variable: "--font-sans", subsets: ["latin"] });
 const mono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Apollo",
-  description: "Make, watch and review the game's assets, with the pipelines, the agents and the connected tools in one place",
+  title: "Apollo Studio",
+  description: "A local-first studio for game assets: plan, run, validate, version and package them across the tools your machine can run",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

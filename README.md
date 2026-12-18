@@ -1,32 +1,40 @@
 # Apollo
 
-A local web tool for making a game's assets. It runs the `python -m tools` pipelines, Claude Code,
-OpenCode, oh-my-pi and Hermes agents, and shows what they make while they make it: pictures, turnable
-GLB models, sounds and logs. Next.js 16 with shadcn/ui (Radix, Nova preset).
+A local-first studio for making game assets. Apollo plans, runs, checks, versions and packages
+asset work across existing tools (Blender, Godot, AssetFurnace, ACE-Step, coding agents, and more
+to come), and says truthfully what ran, where, under which licence, and whether the result is
+game-ready. It runs on Windows, Linux and macOS, on any hardware: providers declare what they need
+and Apollo tells you what runs on your machine.
+
+Next.js 16 with shadcn/ui for the interface; a stdlib-only Python backend (`python -m tools`).
+
+> **Status (2026-12-18): Milestone A done (audit, research, architecture, docs).** The asset library,
+> provider registry and the first complete pipeline (`prop-3d` for Godot) are in progress; see
+> [docs/ROADMAP.md](docs/ROADMAP.md) and [docs/AGENT_HANDOFF.md](docs/AGENT_HANDOFF.md).
+> Some Create-page workflows need commands that live in the game repository, not this backend
+> ([docs/KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md)).
+
+## Quick start
 
 ```bash
-cd /Users/tiago/Projects/promethean-works/apollo
+cd apollo
 npm install
-npm run dev        # http://127.0.0.1:4851 (default PORT=4851, override with PORT=xxxx)
+echo 'STUDIO_REPO_ROOT=/path/to/game-repo' > .env.local   # Windows: Set-Content .env.local 'STUDIO_REPO_ROOT=C:\path\to\game-repo'
+npm run dev        # http://127.0.0.1:4851 (PORT overrides)
 ```
 
-The Python tools backend lives in `backend/tools/` and is run from there:
+The Python backend needs only Python 3.11+:
 
 ```bash
-cd /Users/tiago/Projects/promethean-works/apollo/backend
-PYTHONPATH=. python3 -m tools <command>
+cd backend
+PYTHONPATH=. python3 -m tools --help      # Windows: $env:PYTHONPATH="."; py -3 -m tools --help
 ```
 
-It only listens on localhost and refuses requests from other sites (`proxy.ts`), because it runs commands on this machine.
+Optional tools are found automatically (or set `APOLLO_BLENDER`, `APOLLO_GODOT`): Blender 4.2+,
+Godot 4.3+, ffmpeg. Full setup and every setting: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
-Apollo is a standalone project that connects to a game repository through the `STUDIO_REPO_ROOT`
-environment variable. Set it in `.env.local` (gitignored), which both Next.js and the Python tools read:
-
-```bash
-echo 'STUDIO_REPO_ROOT=/path/to/game-repo' > .env.local
-```
-
-Working files live under `~/apollo/source-assets/` (shared; not inside the repo).
+Apollo only listens on localhost and refuses requests from other sites (`proxy.ts`), because it runs
+commands on this machine. See [docs/SECURITY.md](docs/SECURITY.md).
 
 ## Pages
 
@@ -92,32 +100,32 @@ Each project's `.data/` mirrors the repo-root `.data/` layout: `.data/jobs/<id>/
 
 ### Switching projects
 
-Every page carries the `?project=<name>` query param. Open `http://127.0.0.1:3000?project=my-game` to scope all API calls to that project; links between pages forward it automatically. The sidebar shows the current project name and a `ProjectSelector` dropdown where you can create a new project (name + repo root) via `POST /api/projects`.
+Every page carries the `?project=<name>` query param. Open `http://127.0.0.1:4851/?project=my-game` to scope all API calls to that project; links between pages forward it automatically. The sidebar shows the current project name and a `ProjectSelector` dropdown where you can create a new project (name + repo root) via `POST /api/projects`.
 
 `dataDir(project)` resolves paths per project, so `.data/jobs`, `.data/threads`, etc. never collide between projects.
-
-### Settings
-
-| Variable | Default |
-| -------- | ------- |
-| `STUDIO_REPO_ROOT` | none: required, set in `.env.local` |
-| `STUDIO_PYTHON` | `python3` |
-| `BACKEND_DIR` | `apollo/backend` |
-| `APOLLO_ASSETFURNACE_DIR`, `APOLLO_ACESTEP_DIR` | as in `tools/lib/ai_defaults.py` |
-
-`STUDIO_REPO_ROOT` points to the game repository root, used by the default project.
-Working files live under `~/apollo/source-assets/` (shared; not inside the repo).
-`BACKEND_DIR` points to the directory containing the `tools/` Python package that implements the pipelines.
 
 ## Checks
 
 ```bash
-# From the studio project
-npm run typecheck && npm run lint && npx next build
-
-# From the apollo backend
-PYTHONPATH=. python3 -m unittest tools.tests.test_studio tools.tests.test_schema
+npm run typecheck && npm run lint && npm test && npx next build
+cd backend && PYTHONPATH=. python3 -m unittest discover -s tools/tests -t .
 ```
+
+Details and current baseline: [docs/TESTING.md](docs/TESTING.md).
+
+## Documentation
+
+| Doc | What |
+|---|---|
+| [PRODUCT_VISION](docs/PRODUCT_VISION.md) | users, principles, completion levels, how Apollo differs |
+| [REPOSITORY_AUDIT](docs/REPOSITORY_AUDIT.md) | the state of the code on 2026-12-18 |
+| [RESEARCH](docs/RESEARCH/README.md) | tools and models, licences, hardware, scorecards |
+| [ARCHITECTURE](docs/ARCHITECTURE.md) | structure, data layout, flows |
+| [INTEGRATION_CONTRACT](docs/INTEGRATION_CONTRACT.md) / [PLUGIN_SDK](docs/PLUGIN_SDK.md) | providers |
+| [PIPELINES](docs/PIPELINES.md) / [ASSET_QUALITY](docs/ASSET_QUALITY.md) | workflows and validation |
+| [SECURITY](docs/SECURITY.md) / [TESTING](docs/TESTING.md) / [DEVELOPMENT](docs/DEVELOPMENT.md) | |
+| [ROADMAP](docs/ROADMAP.md) / [KNOWN_ISSUES](docs/KNOWN_ISSUES.md) / [DECISIONS](docs/DECISIONS/README.md) | |
+| [AGENT_HANDOFF](docs/AGENT_HANDOFF.md) | where work stands, for the next session |
 
 ## Adding an agent program
 

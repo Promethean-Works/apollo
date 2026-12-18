@@ -10,7 +10,8 @@ import { fileKind, fileUrl, formatBytes } from "@/lib/files";
 import { cn } from "@/lib/utils";
 import dynamic from "next/dynamic";
 
-const ModelViewerThree = dynamic(() => import("@/components/model-viewer-three").then((m) => m.ModelViewerThree), {
+// Light plain three.js viewer for quick previews; ModelViewerThree (fiber) has the debug tools.
+const GlbView = dynamic(() => import("@/components/studio/glb-view").then((m) => m.GlbView), {
   ssr: false,
   loading: () => <div className="checker h-[70vh] animate-pulse rounded-lg" />,
 });
@@ -41,7 +42,7 @@ export function FileView({ path, className }: { path: string; className?: string
       // eslint-disable-next-line @next/next/no-img-element
       return <img src={url} alt={path} className={cn("checker mx-auto max-h-[75vh] rounded-lg object-contain", className)} />;
     case "model":
-      return <ModelViewerThree src={url} className={cn("h-[70vh]", className)} />;
+      return <GlbView src={url} className={cn("h-[70vh]", className)} />;
     case "audio":
       return <audio src={url} controls className="w-full" />;
     case "video":

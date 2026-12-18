@@ -154,6 +154,37 @@ export async function kilnSummary(project: string, names: string[]): Promise<Rec
   return out;
 }
 
+/** Local text-to-asset compilers by Lukas Golino. Apache-2.0, offline, no account. */
+const TEXT_ART = [
+  {
+    id: "kiln3d",
+    name: "KILN (kiln3d.dev)",
+    role: "Stylised 3D models written as text, compiled to GLB",
+    commands: ["kiln-gen"],
+    envVar: "APOLLO_KILN3D",
+    install: "pipx install kiln-gen",
+    url: "https://kiln3d.dev/",
+  },
+  {
+    id: "pagan",
+    name: "PAGAN (pagan.top)",
+    role: "Pixel-art sprites, tiles and voxel models written as text",
+    commands: ["pagan-gen", "pagan"],
+    envVar: "APOLLO_PAGAN",
+    install: "pipx install pagan-gen",
+    url: "https://pagan.top/",
+  },
+  {
+    id: "segan",
+    name: "SEGAN (segan.top)",
+    role: "Synth sound effects and music written as text",
+    commands: ["segan-gen", "segan"],
+    envVar: "APOLLO_SEGAN",
+    install: "pipx install segan-gen",
+    url: "https://segan.top/",
+  },
+] as const;
+
 let cached: { at: number; project: string; list: Integration[] } | null = null;
 
 export async function integrations(project = "default", refresh = false): Promise<Integration[]> {
@@ -170,6 +201,18 @@ export async function integrations(project = "default", refresh = false): Promis
     version("blender", ["--version"]),
     ...RUNNERS.map((r) => version(r.binary, ["--version"])),
   ]);
+  // KILN, PAGAN and SEGAN: local text-to-asset compilers (pip packages *-gen). The plain `kiln`
+  // command may be another tool (instruktlabs/kiln), so KILN is found only as `kiln-gen`.
+  const textArt = await Promise.all(
+    TEXT_ART.map(async (t) => {
+      const override = process.env[t.envVar];
+      for (const cmd of override ? [override] : t.commands) {
+        const v = await version(cmd, ["--version"]);
+        if (v) return v;
+      }
+      return null;
+    }),
+  );
   const furnaceDir = process.env.APOLLO_ASSETFURNACE_DIR ?? path.join(HOME, "assetfurnace");
   const aceDir = process.env.APOLLO_ACESTEP_DIR ?? path.join(HOME, "ACE-Step-1.5");
   const mlx = path.join(HOME, ".venv/mlx315/bin");
@@ -242,6 +285,17 @@ export async function integrations(project = "default", refresh = false): Promis
       agentAccess: "ngensprite MCP",
     },
   ];
+  TEXT_ART.forEach((t, i) => {
+    const v = textArt[i];
+    list.push({
+      id: t.id,
+      name: t.name,
+      role: t.role,
+      state: v ? "installed" : "missing",
+      detail: v ?? `Not installed. ${t.install} (Python 3.11+). See ${t.url}`,
+      agentAccess: `${t.commands[0]} mcp --project <folder>; pipeline provider "${t.id}"`,
+    });
+  });
   RUNNERS.forEach((r, i) => {
     const v = agentVersions[i] as string | null;
     list.push({

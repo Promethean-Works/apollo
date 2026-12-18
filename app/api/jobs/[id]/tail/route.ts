@@ -11,5 +11,5 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/jobs/[id]/t
   const { id } = await ctx.params;
   const proj = project(_request);
   if (!readJob(id, proj, { light: true })) return Response.json({ error: "No such job" }, { status: 404 });
-  return Response.json({ text: tail(logPath(id, proj), 12000).replace(/\x1b\[[0-9;]*m/g, "") });
+  return Response.json({ text: (await tail(logPath(id, proj), 12000)).replace(/\x1b\[[0-9;]*m/g, "") });
 }

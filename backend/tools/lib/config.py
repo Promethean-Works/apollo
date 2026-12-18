@@ -54,7 +54,8 @@ class ProjectConfig:
         """Resolve a path key to an absolute Path."""
         if path_key not in self.paths:
             raise KeyError(f"Unknown path key: {path_key}")
-        return self.repo_root / self.paths[path_key]
+        value = Path(self.paths[path_key]).expanduser()
+        return value if value.is_absolute() else self.repo_root / value
 
     def get(self, path_key: str, default: str | None = None) -> str | None:
         """Get a path as string, or default."""

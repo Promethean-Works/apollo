@@ -49,6 +49,10 @@ def build_parser() -> argparse.ArgumentParser:
     validate_unreal = validate_sub.add_parser("unreal", help="Check the Unreal project's assets: budgets, materials, register")
     validate_unreal.add_argument("--folder", default="/Game", help="Content folder to check (default: all)")
 
+    # Studio core: hardware, providers, pipelines, asset library
+    from tools.core.cli import add_parsers as add_core_parsers
+    add_core_parsers(subparsers)
+
     # Studio commands
     from tools.studio import add_parser as add_studio_parser
     add_studio_parser(subparsers)
@@ -69,6 +73,9 @@ def main():
             args.id = f"{args.domain}_{getattr(args, 'test_cmd', None) or getattr(args, 'validate_cmd', None) or getattr(args, 'manifest_cmd', None) or args.domain}"
 
     # Dispatch to domain handlers
+    if args.domain in ("hardware", "provider", "pipeline", "asset"):
+        from tools.core.cli import handle as handle_core
+        return handle_core(args)
     if args.domain == "studio":
         from tools.studio import handle_studio
         return handle_studio(args)

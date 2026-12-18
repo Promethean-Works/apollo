@@ -3,6 +3,8 @@
  * 16 GB development Mac they run one at a time, in order. Everything else runs at once.
  */
 const HEAVY: string[][] = [
+  ["asset", "run"],
+  ["asset", "resume"],
   ["asset", "prop"],
   ["asset", "character"],
   ["asset", "world"],

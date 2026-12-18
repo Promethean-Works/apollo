@@ -13,8 +13,8 @@
   "dependencies": {
     "@gltf-transform/core": "^4.5.0",
     "@google/model-viewer": "^4.4.0",
-    "@react-three/drei": "^9.112.0",
-    "@react-three/fiber": "^8.17.0",
+    "@react-three/drei": "^10.7.9",
+    "@react-three/fiber": "^9.8.2",
     "@tailwindcss/typography": "^0.5.20",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",

@@ -1,8 +1,12 @@
 import "server-only";
 import { readFileSync } from "node:fs";
 import { readdir as fsReaddirAsync } from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import { defaultRepoRoot, getProject, projectDataDir } from "@/lib/projects";
+
+/** Directory containing the tools Python package (self-contained backend). (Shared.) */
+export const BACKEND_DIR = path.resolve(process.env.BACKEND_DIR ?? path.join(process.cwd(), "backend"));
 
 /** A project with no name set: keeps the current env-based behaviour. */
 export const NO_PROJECT = "default";
@@ -21,18 +25,26 @@ export function repoRoot(project = NO_PROJECT): string {
 export function projectPaths(project = NO_PROJECT): Record<string, string> {
   const p = getProject(project);
   if (p?.paths) return p.paths;
-  const root = repoRoot(project);
-  try {
-    const content = readFileSync(path.join(root, "tools", "config", "project.json"), "utf8");
-    return (JSON.parse(content).paths as Record<string, string>) || {};
-  } catch {
-    return {};
+  // The game repo's own tools/config/project.json if it has one, else the backend's (the same file
+  // `python -m tools` reads), so the web app and the Python tools agree on every folder.
+  for (const file of [path.join(repoRoot(project), "tools", "config", "project.json"), path.join(BACKEND_DIR, "tools", "config", "project.json")]) {
+    try {
+      return (JSON.parse(readFileSync(file, "utf8")).paths as Record<string, string>) || {};
+    } catch {
+      continue;
+    }
   }
+  return {};
+}
+
+/** Expand a leading ~ to the home folder (config files are shared between machines). */
+export function expandHome(value: string): string {
+  return value === "~" || value.startsWith("~/") || value.startsWith("~\\") ? path.join(os.homedir(), value.slice(1)) : value;
 }
 
 function pathFor(project: string, key: string, defaultRel: string): string {
   const overrides = projectPaths(project);
-  const value = overrides[key];
+  const value = overrides[key] ? expandHome(overrides[key]) : "";
   if (value) return path.isAbsolute(value) ? value : path.resolve(repoRoot(project), value);
   return path.resolve(repoRoot(project), defaultRel);
 }
@@ -61,8 +73,6 @@ export function dataDir(project = NO_PROJECT): string {
 /** Python that runs `python -m tools`. (Shared across projects.) */
 export const PYTHON = process.env.STUDIO_PYTHON ?? "python3";
 
-/** Directory containing the tools Python package (self-contained backend). (Shared.) */
-export const BACKEND_DIR = path.resolve(process.env.BACKEND_DIR ?? path.join(process.cwd(), "backend"));
 
 /** PYTHONPATH used when spawning tool jobs so `python -m tools` resolves from here. (Shared.) */
 export const TOOLS_PYTHONPATH = path.join(BACKEND_DIR);

@@ -140,6 +140,7 @@ async function addTurn(project: string, thread: Thread, prompt: string): Promise
     threadId: thread.id,
     // A permission question may wait for the owner for a long time.
     env: r.id === "claude" ? { MCP_TOOL_TIMEOUT: String(24 * 3600 * 1000) } : undefined,
+    project,
   });
   thread.turns.push({ jobId: job.id, prompt });
   await save(project, thread);

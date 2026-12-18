@@ -1,61 +1,21 @@
 "use client";
 
-import { Link2, Link2Off, Camera, CameraOff, Link } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { FileTile } from "@/components/file-preview";
-import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { fileUrl } from "@/lib/files";
 import type { ModelRound } from "@/lib/types";
-import { cn } from "@/lib/utils";
-import dynamic from "next/dynamic";
-import * as THREE from "three";
+import { GlbView } from "@/components/studio/glb-view";
 
-const ModelViewerThree = dynamic(() => import("@/components/model-viewer-three").then((m) => m.ModelViewerThree), {
-  ssr: false,
-  loading: () => <div className="checker h-[50vh] animate-pulse rounded-lg" />,
-});
-
-/** Two GLBs side by side; turning one turns the other while linked. */
-function TwinViewers({ left, right, linked, onLinkChange }: { left: string; right: string; linked: boolean; onLinkChange: (v: boolean) => void }) {
-  // Shared sync refs
-  const cameraRef = useRef<{ position: THREE.Vector3; target: THREE.Vector3; zoom: number } | null>({
-    position: new THREE.Vector3(0, 0, 3),
-    target: new THREE.Vector3(0, 0, 0),
-    zoom: 1,
-  });
-  const animationSyncRef = useRef<{ time: number; timeScale: number; playing: boolean; clipName: string | null } | null>({
-    time: 0,
-    timeScale: 1,
-    playing: false,
-    clipName: null,
-  });
-  const syncId = "compare-view-sync";
-
+/** Two GLBs side by side; each viewer orbits its own camera. */
+function TwinViewers({ left, right }: { left: string; right: string }) {
   return (
     <div className="grid gap-4 md:grid-cols-2">
       <div className="relative">
-        <ModelViewerThree
-          src={left}
-          className="h-[50vh] w-full"
-          showAnimationControls={false}
-          showEnvironmentPicker={false}
-          syncId={linked ? syncId : undefined}
-          cameraRef={linked ? cameraRef : undefined}
-          animationSyncRef={linked ? animationSyncRef : undefined}
-        />
-        {linked && <div className="absolute top-2 right-2"><Link className="size-4 text-emerald-400" /></div>}
+        <GlbView src={left} className="h-[50vh] w-full" />
       </div>
       <div className="relative">
-        <ModelViewerThree
-          src={right}
-          className="h-[50vh] w-full"
-          showAnimationControls={false}
-          showEnvironmentPicker={false}
-          syncId={linked ? syncId : undefined}
-          cameraRef={linked ? cameraRef : undefined}
-          animationSyncRef={linked ? animationSyncRef : undefined}
-        />
+        <GlbView src={right} className="h-[50vh] w-full" />
       </div>
     </div>
   );
@@ -66,7 +26,6 @@ export function CompareView({ rounds, refs }: { rounds: ModelRound[]; refs: stri
   const withModel = rounds.filter((r) => r.models[0]);
   const [left, setLeft] = useState(withModel[1]?.name ?? withModel[0]?.name ?? "");
   const [right, setRight] = useState(withModel[0]?.name ?? "");
-  const [linked, setLinked] = useState(true);
   const CONCEPT = "concept";
   const L = withModel.find((r) => r.name === left);
   const R = withModel.find((r) => r.name === right);
@@ -87,20 +46,11 @@ export function CompareView({ rounds, refs }: { rounds: ModelRound[]; refs: stri
     <div className="grid gap-4">
       <div className="flex items-center gap-2 text-sm">
         {pick(left, setLeft)} <span className="text-muted-foreground">against</span> {pick(right, setRight)}
-        <Button variant="outline" size="sm" onClick={() => setLinked(!linked)} className="ml-2">
-          {linked ? <Link2 className="size-4 mr-1" /> : <Link2Off className="size-4 mr-1" />}
-          {linked ? "Linked" : "Unlinked"}
-        </Button>
       </div>
       {L && R ? (
-        <TwinViewers
-          left={fileUrl(L.models[0])}
-          right={fileUrl(R.models[0])}
-          linked={linked}
-          onLinkChange={setLinked}
-        />
+        <TwinViewers left={fileUrl(L.models[0])} right={fileUrl(R.models[0])} />
       ) : (
-        <p className="text-xs text-muted-foreground">Pick two builds to turn them together; the concept shows its pictures below.</p>
+        <p className="text-xs text-muted-foreground">Pick two builds to view them side by side; the concept shows its pictures below.</p>
       )}
       <div className="grid gap-2">
         {Array.from({ length: Math.max(ls.length, rs.length) }, (_, i) => (

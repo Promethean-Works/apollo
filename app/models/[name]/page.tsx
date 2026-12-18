@@ -7,7 +7,6 @@ import { useState } from "react";
 import Markdown from "react-markdown";
 import { toast } from "sonner";
 import { FileGrid, FileTile, FileDialog } from "@/components/file-preview";
-import dynamic from "next/dynamic";
 import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -22,10 +21,6 @@ import { CompareView } from "@/components/compare-view";
 import { InstallCard } from "@/components/install-card";
 import { ModelHistory } from "@/components/model-history";
 
-const ModelViewerThree = dynamic(() => import("@/components/model-viewer-three").then((m) => m.ModelViewerThree), {
-  ssr: false,
-  loading: () => <div className="checker h-[55vh] animate-pulse rounded-lg" />,
-});
 
 type Detail = ModelSummary & { roundsDetail: ModelRound[]; log: string | null; finals: string[] };
 

@@ -1,0 +1,32 @@
+{
+  "name": "Apollo",
+  "paths": {
+    "godot_game": "godot/game",
+    "unreal_game": "unreal/game",
+    "source_assets": "/Users/tiago/apollo/source-assets",
+    "generated": "/Users/tiago/apollo/source-assets/generated",
+    "blender_world_map": "/Users/tiago/apollo/source-assets/blender/world-map",
+    "blender_kit": "/Users/tiago/apollo/source-assets/blender/kit",
+    "models": "/Users/tiago/apollo/source-assets/models",
+    "textures": "/Users/tiago/apollo/source-assets/textures",
+    "audio": "/Users/tiago/apollo/source-assets/audio",
+    "dialogue_scripts": "/Users/tiago/apollo/source-assets/dialogue_scripts",
+    "manifests": "tools/manifests",
+    "asset_register": "docs/07-production/asset-register.md",
+    "metahumans": "/Users/tiago/apollo/source-assets/metahumans",
+    "rigs": "/Users/tiago/apollo/source-assets/rigs",
+    "level_templates": "/Users/tiago/apollo/source-assets/level_templates",
+    "pictures": "/Users/tiago/apollo/source-assets/generated/pictures",
+    "images": "/Users/tiago/apollo/source-assets/generated/images",
+    "optimized": "/Users/tiago/apollo/source-assets/generated/optimized",
+    "animations": "/Users/tiago/apollo/source-assets/generated/animations",
+    "levels": "/Users/tiago/apollo/source-assets/generated/levels",
+    "dialogue": "/Users/tiago/apollo/source-assets/generated/dialogue",
+    "localization": "/Users/tiago/apollo/source-assets/generated/localization",
+    "physics": "/Users/tiago/apollo/source-assets/generated/physics",
+    "shaders": "/Users/tiago/apollo/source-assets/generated/shaders",
+    "builds": "builds",
+    "version_file": "VERSION",
+    "godot_prototypes": "godot/prototypes"
+  }
+}

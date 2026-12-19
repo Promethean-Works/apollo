@@ -50,6 +50,9 @@ class ComfyUI(Provider):
         os=("macos", "linux", "windows"), accelerators=("cuda", "rocm", "directml", "cpu"),
         min_memory_gb=16, recommended_memory_gb=24, disk_gb=8, network=False,
         evidence="ComfyUI README; binds to 127.0.0.1, --offline, no Manager, pinned custom nodes only")
+    install_hint = ("install ComfyUI yourself (https://github.com/comfyanonymous/ComfyUI), launch it with "
+                    "--listen 127.0.0.1 --offline, and add only safetensors/GGUF models; "
+                    "Apollo never downloads ComfyUI or models")
     licences = [
         LicenceRecord("ComfyUI", "not-applicable", code_licence="MIT",
                       source_url="https://github.com/comfyanonymous/ComfyUI", verified_on="2026-12-19"),
@@ -65,6 +68,13 @@ class ComfyUI(Provider):
                            "(launch with --listen 127.0.0.1 --offline)")
         return ProviderStatus(False, missing=missing,
                               message="ComfyUI not installed: " + "; ".join(missing))
+
+    def install(self, log) -> ProviderStatus:
+        """ComfyUI is installed and launched by the user; Apollo never downloads it or models."""
+        from pathlib import Path as _P
+        _P(log).write_text("ComfyUI is not installed by Apollo. Install and launch it yourself: "
+                           + self.install_hint + "\n")
+        raise RuntimeError("cannot install ComfyUI from Apollo: " + self.install_hint)
 
     def run(self, ctx: StageContext) -> StageOutput:
         status = self.detect()

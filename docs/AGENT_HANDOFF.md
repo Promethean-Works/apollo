@@ -121,6 +121,7 @@ The browser test from session 3 wrote only to a scratch library, never to `~/apo
   - Verified: `PYTHONPATH=. python3 -m unittest tools.tests.test_regression` 2/2 OK; full suite 85 tests, only the pre-existing environmental `RealCharacterRigTest` failure.
 - Milestone E benchmark command — done (session 11, no downloads): `python -m tools benchmark run <pipeline>` runs a pipeline once in a temp library and records wall time + peak child RSS; results appended to `benchmark_baseline.json`. Verified on crate (7.62 s / 829.55 MiB) and barrel (7.18 s / 830.62 MiB); measured runs added to `docs/RESEARCH/HARDWARE.md` §4.
 - Milestone E upgrade guidance — done (session 11, no downloads): `python -m tools upgrade check` compares installed tool versions (node, python, blender, godot, ffmpeg) against `docs/DEVELOPMENT.md` §1 minimums; 13 unit tests for version parsing/comparison. Verified on this machine: all minimums met.
+- Milestone D install contract — done (session 11, no downloads): `trellis-cpp`, `ace-step`, `comfyui` now expose `install_hint` and `install()` so the Providers page "Install provider" button works for them; all raise a clear "not installed by Apollo" error (the user downloads/installs externally per the constitution).
 
 - Remaining D tasks need owner approval before any download: D2 (trellis.cpp ≈ 16.5 GB),
   D7 (ComfyUI), D8 (remote providers).

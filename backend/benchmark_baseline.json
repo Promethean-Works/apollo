@@ -1,0 +1,54 @@
+[
+  {
+    "ok": true,
+    "pipeline": "prop-3d",
+    "version": "v0001",
+    "status": "completed",
+    "level": "exported",
+    "validation_passed": true,
+    "wall_seconds": 7.624,
+    "peak_rss_mb": 829.55,
+    "machine": {
+      "os": "macos",
+      "arch": "arm64",
+      "cpu": "Apple M1 Pro",
+      "memory_gb": 16.0,
+      "python": "3.15.3"
+    },
+    "params": {
+      "source": "procedural",
+      "recipe": "crate",
+      "seed": 1,
+      "target_height_m": "1.0",
+      "max_triangles": "5000",
+      "name": "bench-prop-3d"
+    },
+    "run_at": "2026-12-19T20:09:56.755637+00:00"
+  },
+  {
+    "ok": true,
+    "pipeline": "prop-3d",
+    "version": "v0001",
+    "status": "completed",
+    "level": "exported",
+    "validation_passed": true,
+    "wall_seconds": 7.175,
+    "peak_rss_mb": 830.62,
+    "machine": {
+      "os": "macos",
+      "arch": "arm64",
+      "cpu": "Apple M1 Pro",
+      "memory_gb": 16.0,
+      "python": "3.15.3"
+    },
+    "params": {
+      "source": "procedural",
+      "recipe": "barrel",
+      "seed": 1,
+      "target_height_m": "1.0",
+      "max_triangles": "5000",
+      "name": "bench-prop-3d"
+    },
+    "run_at": "2026-12-19T20:10:08.522915+00:00"
+  }
+]

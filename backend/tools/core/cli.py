@@ -38,6 +38,14 @@ def add_parsers(subparsers) -> None:
     pip.add_argument("--param", action="append", default=[], help="name=value (repeat)")
     pip.add_argument("--json", action="store_true")
 
+    bench = subparsers.add_parser("benchmark", help="Benchmark a pipeline run: wall time and peak memory")
+    bsub = bench.add_subparsers(dest="benchmark_cmd", required=True)
+    br = bsub.add_parser("run", help="Run a pipeline once in a temp library and record wall time + peak RSS")
+    br.add_argument("pipeline", default="prop-3d", nargs="?", help="Pipeline id (default: prop-3d)")
+    br.add_argument("--param", action="append", default=[], help="name=value (repeat)")
+    br.add_argument("--json", action="store_true", help="Print result as JSON")
+    br.add_argument("--baseline", default="benchmark_baseline.json",
+                    help="Baseline file (default: benchmark_baseline.json next to this module)")
     asset = subparsers.add_parser("asset", help="The asset library: create, run pipelines, inspect, export")
     asub = asset.add_subparsers(dest="asset_cmd", required=True)
     an = asub.add_parser("new", help="Create an asset")
@@ -189,6 +197,9 @@ def handle(args: argparse.Namespace) -> int:
                "\n".join(f"{r['id']:<14} {r.get('provider', '')}  {r.get('skip_reason', '')}" for r in rows))
         return 0
 
+    if args.domain == "benchmark":
+        return _benchmark(args)
+
     from tools.core import pipelines
     from tools.core.assets import Library
     from tools.core.pipeline import run as run_pipeline
@@ -273,3 +284,85 @@ def handle(args: argparse.Namespace) -> int:
         print("No exported version found: run the pipeline to the package stage first", file=sys.stderr)
         return 1
     return 1
+
+
+def _benchmark(args) -> int:
+    from datetime import datetime, timezone
+    import resource
+    import tempfile
+    from pathlib import Path
+
+    from tools.core.assets import Library
+    from tools.core.pipeline import run as run_pipeline
+    from tools.core.pipelines import get
+    from tools.core.providers import default_registry
+
+    registry = default_registry()
+    try:
+        pipe = get(args.pipeline)
+    except KeyError as e:
+        _print({"ok": False, "error": str(e)}, args.json, f"✗ no such pipeline: {e}")
+        return 1
+
+    lib = Library(Path(tempfile.mkdtemp(prefix="apollo-bench-")))
+    asset = lib.create(f"bench-{args.pipeline}", category="prop", engine="godot")
+    params = {"source": "procedural", "recipe": "crate", "seed": 1,
+              "target_height_m": "1.0", "max_triangles": "5000", "name": asset["name"]}
+    params.update(_params(args.param))
+    version = lib.new_version(asset["id"], pipe.id, params)["version"]
+
+    start_wall = datetime.now(timezone.utc)
+    ru_start = resource.getrusage(resource.RUSAGE_CHILDREN)
+    result = run_pipeline(lib, asset["id"], version, pipe, registry,
+                          cancelled=lambda: False, allow_remote=False, log=lambda m: None)
+    ru_end = resource.getrusage(resource.RUSAGE_CHILDREN)
+    end_wall = datetime.now(timezone.utc)
+
+    wall_seconds = (end_wall - start_wall).total_seconds()
+    # Peak RSS of child processes (Blender/Godot), in MiB. ru_maxrss is in KiB on Linux,
+    # in bytes on macOS.
+    peak_rss_bytes = ru_end.ru_maxrss - ru_start.ru_maxrss
+    if sys.platform == "darwin":
+        peak_rss_mb = round(peak_rss_bytes / (1024 * 1024), 2)
+    else:
+        peak_rss_mb = round(peak_rss_bytes / 1024, 2)
+
+    out = {
+        "ok": result["status"] == "completed",
+        "pipeline": pipe.id,
+        "version": version,
+        "status": result["status"],
+        "level": result.get("level"),
+        "validation_passed": bool((result.get("validation") or {}).get("passed")),
+        "wall_seconds": round(wall_seconds, 3),
+        "peak_rss_mb": peak_rss_mb,
+        "machine": _machine_summary(),
+        "params": params,
+        "run_at": end_wall.isoformat(),
+    }
+    _print(out, args.json,
+           f"{pipe.id}: {result['status']} in {wall_seconds:.2f}s (peak child RSS {peak_rss_mb} MiB) "
+           f"level={result.get('level')} validation={'passed' if out['validation_passed'] else 'not passed'}")
+
+    _append_baseline(args.baseline, out)
+    return 0 if result["status"] == "completed" else 1
+
+
+def _machine_summary() -> dict:
+    from tools.core.hardware import probe
+    hw = probe()
+    return {"os": hw.os, "arch": hw.arch, "cpu": hw.cpu, "memory_gb": hw.memory_gb,
+            "python": hw.python}
+
+
+def _append_baseline(path_str: str, entry: dict) -> None:
+    from pathlib import Path
+    path = Path(path_str)
+    try:
+        data = json.loads(path.read_text()) if path.exists() else []
+    except Exception:
+        data = []
+    if not isinstance(data, list):
+        data = []
+    data.append(entry)
+    path.write_text(json.dumps(data, indent=2) + "\n")

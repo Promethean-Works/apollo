@@ -117,6 +117,9 @@ The browser test from session 3 wrote only to a scratch library, never to `~/apo
     setup page loads and reaches "Set up complete" in a real headed browser tab against
     `http://127.0.0.1:4851/setup`.
 
+- Milestone E regression set — done (session 11, no downloads): `backend/tools/tests/test_regression.py` with 2 pinned prop-3d runs (crate, barrel, procedural source, real Blender 5.3 + Godot 4.7.2) asserting completed/exported/validation-pass/manifest sha, plus a per-run timing baseline recorded in `test_regression.baseline.json` (2× baseline = flaky-regression flag). Skipped when Blender/Godot absent.
+  - Verified: `PYTHONPATH=. python3 -m unittest tools.tests.test_regression` 2/2 OK; full suite 85 tests, only the pre-existing environmental `RealCharacterRigTest` failure.
+
 - Remaining D tasks need owner approval before any download: D2 (trellis.cpp ≈ 16.5 GB),
   D7 (ComfyUI), D8 (remote providers).
 

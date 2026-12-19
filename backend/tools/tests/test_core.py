@@ -18,6 +18,7 @@ from tools.core.assets import Library
 from tools.core.hardware import Accelerator, Hardware
 from tools.core.licensing import LicenceRecord, combine, worst
 from tools.core.pipeline import ParamSpec, Pipeline, PlanError, Stage, run, validate_dag
+from tools.core.pipelines import _package, _unreal_verdict
 from tools.core.providers import (EXTERNAL, NOT_INSTALLED, OTHER_MACHINE, REDUCED, SUITABLE, UNSUPPORTED, Capability,
                                   Provider, ProviderStatus, Registry, Requirements, StageOutput, assess, default_registry)
 
@@ -217,6 +218,25 @@ class ValidationTest(unittest.TestCase):
         self.assertEqual(tp.status, "fail")
         self.assertFalse(r.passed)
 
+    def test_unreal_import_validation(self):
+        from tools.core.validation import validate_unreal_import
+        r = validate_unreal_import({"meshes": 2, "skeletons": 0, "materials": 1, "animations": 3,
+                                    "errors": [], "warnings": []})
+        self.assertTrue(r.passed, [c for c in r.checks if c.status == "fail"])
+        ids = {c.id for c in r.checks}
+        self.assertIn("unreal.import", ids)
+        self.assertIn("unreal.errors", ids)
+
+    def test_unreal_import_validation_fails_without_meshes(self):
+        from tools.core.validation import validate_unreal_import
+        r = validate_unreal_import({"meshes": 0, "skeletons": 0, "materials": 0, "animations": 0,
+                                    "errors": ["import failed"], "warnings": []})
+        tp = [c for c in r.checks if c.id == "unreal.import"][0]
+        self.assertEqual(tp.status, "fail")
+        self.assertFalse(r.passed)
+        errs = [c for c in r.checks if c.id == "unreal.errors"][0]
+        self.assertEqual(errs.status, "fail")
+
 
 def hw(**kw) -> Hardware:
     base = dict(os="macos", os_version="27", arch="arm64", cpu="M1", cpu_count=8, memory_gb=16.0, unified_memory=True,
@@ -249,6 +269,29 @@ class FakeProvider(Provider):
         out = ctx.work_dir / "out.txt"
         out.write_text(f"{self.id} {ctx.params}")
         return StageOutput({"out": out}, kinds={"out": "text"}, seed=ctx.params.get("seed"))
+
+
+class UnrealFake(Provider):
+    kind = "local-process"
+    homepage = "test"
+    id = "unreal-import"
+    name = "unreal-import"
+    capabilities = [Capability("engine.import-check.unreal", "test")]
+    requirements = Requirements()
+    licences: list = []
+
+    def __init__(self, installed=True):
+        self._installed = installed
+
+    def detect(self):
+        return ProviderStatus(self._installed, "1",
+                              missing=[] if self._installed else ["absent"])
+
+    def run(self, ctx):
+        rep = ctx.work_dir / "report.json"
+        rep.write_text('{"meshes": 1, "skeletons": 0, "materials": 1, "animations": 0, '
+                       '"errors": [], "warnings": []}')
+        return StageOutput({"report": rep}, kinds={"report": "report.json"})
 
 
 class AssessTest(unittest.TestCase):
@@ -413,6 +456,28 @@ class EngineTest(unittest.TestCase):
         self.assertIn("not-installed", rec["error"])
         rec = self.go(self.registry(a=FakeProvider("a", "test.make", remote=True)))
         self.assertIn("allow-remote", rec["error"])
+
+    def test_unreal_engine_stage_runs_with_fake_provider(self):
+        def build(p):
+            return [Stage("make", capability="test.make", provider="fake-maker", params={"seed": p.get("seed")},
+                          marks="generated"),
+                    Stage("engine-import", capability="engine.import-check.unreal", provider="unreal-import",
+                          title="Import into Unreal", inputs={"mesh": "make:out"}, optional=True),
+                    Stage("engine-check", builtin=_unreal_verdict, title="Check the Unreal import", marks="engine-verified",
+                          inputs={"unreal": "engine-import:report", "mesh": "make:out"}, optional=True),
+                    Stage("package", builtin=_package, title="Package", marks="exported", params={"main": "make:out"})]
+        pipe = Pipeline("prop-3d-unreal", "Prop (unreal)", "prop", "test",
+                        [ParamSpec("seed", "Seed"), ParamSpec("engine", "Engine", "choice", "unreal",
+                                   ("godot", "unreal", "generic"))], build, "make:out")
+        reg = Registry()
+        reg.register(FakeProvider("fake-maker", "test.make", behaviour=lambda ctx: None))
+        reg.register(UnrealFake())
+        v = self.lib.new_version(self.asset["id"], pipe.id, {"seed": 3, "engine": "unreal"})
+        rec = run(self.lib, self.asset["id"], v["version"], pipe, reg, log=lambda m: None)
+        self.assertEqual(rec["status"], "completed", rec.get("error"))
+        self.assertEqual(rec["level"], "exported")
+        self.assertEqual(rec["engine_validation"]["engine"], "unreal")
+        self.assertTrue(rec["engine_validation"]["passed"], rec["engine_validation"]["counts"])
 
     def test_dag_checks(self):
         with self.assertRaises(PlanError):

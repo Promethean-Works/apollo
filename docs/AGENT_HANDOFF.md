@@ -99,6 +99,11 @@ The browser test from session 3 wrote only to a scratch library, never to `~/apo
      → exported, Godot passed, concept 26s, cutout 8.6s, Pixal3D 1030s). MFLUX flagged generative_ai.
      mflux + torch/MPS were already present in `~/.venv/mlx315/bin`; BiRefNet weights cached at
      `~/.u2net` — no new downloads needed.
+   - D6 Unreal import check — done: `engine.import-check.unreal` wired into `prop-3d`,
+     `prop-3d-from-brief` and `character-3d` — `engine=unreal` runs `unreal-import` then
+     `_unreal_verdict`, package marked engine-verified; `validate_unreal_import` profile +
+     tests added. `unreal-editor` is never started or downloaded (`not-installed` until
+     `APOLLO_UNREAL` points at it).
    - Remaining D tasks need owner approval before any download: D2 (trellis.cpp ≈ 16.5 GB),
      D7 (ComfyUI), D8 (remote providers).
 
@@ -177,6 +182,9 @@ The browser test from session 3 wrote only to a scratch library, never to `~/apo
   case; `test_d34.py` TwoDTest (detect, pack, check pass/fail) passes.
 - Full Python suite: 80 tests, 79 pass; the single failure is pre-existing environmental
   (`RealCharacterRigTest` needs `/tmp/char_in.glb`), unrelated.
+- D6 Unreal import check wired into pipelines (typecheck pass, lint exit 0, vitest 21/21): `engine=unreal`
+  runs `unreal-import` then `_unreal_verdict` in `prop-3d`, `prop-3d-from-brief` and `character-3d`;
+  `test_unreal_import_validation` and `test_unreal_engine_stage_runs_with_fake_provider` pass.
 
 ## Install from the UI (session 6)
 

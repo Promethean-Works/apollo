@@ -69,6 +69,18 @@ def _godot_verdict(state: RunState, ctx: StageContext) -> StageOutput:
     return StageOutput({"report": out}, kinds={"report": "report.json"}, metadata=data["counts"])
 
 
+def _unreal_verdict(state: RunState, ctx: StageContext) -> StageOutput:
+    raw = read_json(ctx.inputs["unreal"])
+    report = validation.validate_unreal_import(raw)
+    out = ctx.work_dir / "engine-validation.json"
+    data = validation.write(report, out)
+    state.record["engine_validation"] = {"engine": "unreal", "passed": data["passed"], "counts": data["counts"],
+                                         "report": out.relative_to(state.version_dir).as_posix()}
+    if not report.passed:
+        raise StageFailed("Unreal check failed: " + "; ".join(c.label for c in report.checks if c.severity == "error" and c.status == "fail"))
+    return StageOutput({"report": out}, kinds={"report": "report.json"}, metadata=data["counts"])
+
+
 def _licences_md(record: dict, main: dict) -> str:
     lic = main.get("licence") or {}
     lines = [f"# Licences: {record['asset_id']} {record['version']}", "",
@@ -202,6 +214,14 @@ def _prop3d_tail_stages(p: dict, mesh_name: str = "mesh", start_from: str = "sou
         ]
         stages.append(Stage("engine-check", builtin=_godot_verdict, title="Check the Godot import", marks="engine-verified",
                             inputs={"godot": "engine-import:report", "mesh": "process:mesh"}, optional=True))
+    elif engine == "unreal":
+        stages += [
+            Stage("engine-import", capability="engine.import-check.unreal", provider="unreal-import",
+                  title="Import into Unreal", inputs={"mesh": "process:mesh"}, optional=True, timeout_s=1800),
+        ]
+        stages.append(Stage("engine-check", builtin=_unreal_verdict, title="Check the Unreal import",
+                            marks="engine-verified", inputs={"unreal": "engine-import:report", "mesh": "process:mesh"},
+                            optional=True))
     stages.append(Stage("package", builtin=_package, title="Package for the engine", marks="exported",
                         params={"main": "process:mesh"}))
     return stages
@@ -339,6 +359,14 @@ def _character_3d_stages(p: dict) -> list[Stage]:
         ]
         stages.append(Stage("engine-check", builtin=_godot_verdict, title="Check the Godot import",
                             marks="engine-verified", inputs={"godot": "engine-import:report", "mesh": "rig:mesh"},
+                            optional=True))
+    elif engine == "unreal":
+        stages += [
+            Stage("engine-import", capability="engine.import-check.unreal", provider="unreal-import",
+                  title="Import into Unreal", inputs={"mesh": "rig:mesh"}, optional=True, timeout_s=1800),
+        ]
+        stages.append(Stage("engine-check", builtin=_unreal_verdict, title="Check the Unreal import",
+                            marks="engine-verified", inputs={"unreal": "engine-import:report", "mesh": "rig:mesh"},
                             optional=True))
     stages.append(Stage("package", builtin=_package, title="Package for the engine", marks="exported",
                         params={"main": "rig:mesh"}))

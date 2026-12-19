@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased: session 8, 2026-12-19
+
+### Added
+- D6 `engine.import-check.unreal` wired into pipelines: `prop-3d`, `prop-3d-from-brief` and
+  `character-3d` now run `unreal-import` then `_unreal_verdict` when `engine=unreal`, so an
+  exported package is marked engine-verified for Unreal too (`unreal-editor` is never started or
+  downloaded — reports `not-installed` until `APOLLO_UNREAL` points at it).
+  - `backend/tools/core/validation.py`: `validate_unreal_import` profile added to `PROFILES`.
+  - `backend/tools/core/pipelines.py`: `_unreal_verdict` builtin; `engine == "unreal"` branch in
+    `_prop3d_tail_stages` and `_character_3d_stages`.
+  - `backend/tools/tests/test_core.py`: `test_unreal_import_validation` (pass / fail-without-meshes)
+    and `test_unreal_engine_stage_runs_with_fake_provider` (end-to-end `prop-3d-unreal` plan+run).
+
 ## Unreleased: session 7, 2026-12-19
 
 ### Added

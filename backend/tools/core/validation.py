@@ -156,6 +156,25 @@ def validate_godot_import(report: dict, expected_height: float | None) -> Report
     return r
 
 
+def validate_unreal_import(report: dict) -> Report:
+    """Unreal import check profile: the editor reports mesh/skeleton/material/animation counts
+    and any import errors/warnings (ASSET_QUALITY §4)."""
+    r = Report("unreal-import", "unreal")
+    r.add("unreal.import", "Unreal imported the mesh", "error",
+          _ok(bool(report.get("meshes", 0) > 0)), measured=report.get("meshes"), expected="> 0")
+    r.add("unreal.meshes", "Meshes imported", "info", "pass", measured=report.get("meshes"))
+    r.add("unreal.skeletons", "Skeletons imported", "info", "pass", measured=report.get("skeletons"))
+    r.add("unreal.materials", "Materials imported", "info", "pass", measured=report.get("materials"))
+    r.add("unreal.animations", "Animations imported", "info", "pass", measured=report.get("animations"))
+    errs = report.get("errors") or []
+    r.add("unreal.errors", "No importer errors", "warning", _ok(not errs),
+          measured=len(errs), message="; ".join(errs[:3]))
+    warns = report.get("warnings") or []
+    r.add("unreal.warnings", "No importer warnings", "info", _ok(not warns),
+          measured=len(warns), message="; ".join(warns[:3]))
+    return r
+
+
 def validate_character_3d(mesh: Path, params: dict, processing: dict | None = None) -> Report:
     """Validation profile for a rigged character: like prop-3d, but skins are required."""
     r = Report("character-3d", str(mesh))
@@ -338,7 +357,8 @@ def _tile_seam_ok(im) -> bool:
 PROFILES: dict[str, Callable[..., Report]] = {"prop-3d": validate_prop_3d,
                                               "character-3d": validate_character_3d,
                                               "2d": validate_2d,
-                                              "audio": validate_audio}
+                                              "audio": validate_audio,
+                                              "unreal-import": validate_unreal_import}
 
 
 def write(report: Report, path: Path) -> dict:

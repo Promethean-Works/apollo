@@ -122,7 +122,7 @@ export default function NewAssetPage() {
                     <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="godot">Godot 4</SelectItem>
-                      <SelectItem value="unreal">Unreal (packaging only; no import check yet)</SelectItem>
+                      <SelectItem value="unreal">Unreal 4 (import check + package)</SelectItem>
                       <SelectItem value="generic">Generic GLB</SelectItem>
                     </SelectContent>
                   </Select>

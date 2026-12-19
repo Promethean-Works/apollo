@@ -64,6 +64,54 @@ def add_parsers(subparsers) -> None:
     ae.add_argument("--version", help="Default: latest exported version")
     ae.add_argument("--to", required=True, help="Destination folder")
     ae.add_argument("--json", action="store_true")
+    ad = asub.add_parser("disclosure", help="Steam AI-content disclosure report for one asset")
+    ad.add_argument("id")
+    ad.add_argument("--version", help="Default: every exported version")
+    ad.add_argument("--to", required=True, help="Write report.json and report.md here")
+    ad.add_argument("--format", choices=("json", "md", "both"), default="both",
+                    help="Which report(s) to write (default: both)")
+    ad.add_argument("--json", action="store_true", help="Also print the report as JSON")
+
+
+def _disclosure(args, lib) -> int:
+    from tools.core.disclosure import asset_disclosure, disclosure_markdown
+
+    version = args.version
+    report = asset_disclosure(args.id, version, lib)
+    dest = Path(args.to).expanduser()
+    dest.mkdir(parents=True, exist_ok=True)
+
+    fmt = args.format
+    wrote: list[str] = []
+    if fmt in ("json", "both"):
+        jp = dest / "report.json"
+        jp.write_text(json.dumps(report, indent=2) + "\n")
+        wrote.append(str(jp))
+    if fmt in ("md", "both"):
+        # disclosure_markdown expects a library-shaped report; wrap the single-asset one.
+        library_report = {
+            "release": {
+                "assets": 1 if report["exported_versions"] else 0,
+                "assets_with_generative_ai": report["summary"]["any_generative_ai"],
+                "assets_with_blocked_licence": report["summary"]["any_blocked_licence"],
+                "steam_ai_disclosure_required": report["summary"]["steam_ai_disclosure_required"],
+            },
+            "assets": [report],
+        }
+        mp = dest / "report.md"
+        mp.write_text(disclosure_markdown(library_report) + "\n")
+        wrote.append(str(mp))
+
+    if args.json:
+        _print(report, True, "")
+    else:
+        sm = report["summary"]
+        print(f"{args.id}: {len(report['exported_versions'])} exported version(s); "
+              f"generative AI: {'yes' if sm['any_generative_ai'] else 'no'}; "
+              f"blocked licence: {'yes' if sm['any_blocked_licence'] else 'no'}")
+        for w in wrote:
+            print(f"Wrote {w}")
+    return 0
 
 
 def _params(pairs: list[str]) -> dict:
@@ -187,6 +235,8 @@ def handle(args: argparse.Namespace) -> int:
                               allow_remote=args.allow_remote, log=lambda m: print(m, flush=True))
         print(f"Manifest: {lib.version_dir(args.id, version) / 'version.json'}")
         return 0 if result["status"] == "completed" else 1
+    if cmd == "disclosure":
+        return _disclosure(args, lib)
     if cmd == "export":
         asset = lib.get(args.id)
         versions = [args.version] if args.version else list(reversed(asset["versions"]))

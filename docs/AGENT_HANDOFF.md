@@ -83,14 +83,21 @@ The browser test from session 3 wrote only to a scratch library, never to `~/apo
 4. Showing interrupted versions (KNOWN_ISSUES #20) — done.
 5. Licence deny-list (KNOWN_ISSUES #10) — done.
 6. CI workflow (KNOWN_ISSUES #13) — done.
-7. Commit everything; update `CHANGELOG.md` and `docs/AGENT_HANDOFF.md` (this session).
+7. Commit everything; update `CHANGELOG.md` and `docs/AGENT_HANDOFF.md` (this session). — done
+   (committed on `main`/`feature/improvements` at `7a8e2b6`; session-4 work incl. `7ceba15` is an
+   ancestor of HEAD; working tree clean.)
 8. Milestone D per `docs/ROADMAP.md`.
+   - D9 Steam AI-content disclosure (roadmap D9): `backend/tools/core/disclosure.py` +
+     `asset disclosure` CLI command + `test_disclosure.py` (6 tests). JSON + Markdown report;
+     Pixal3D flagged generative_ai, Blender/Godot/file-import listed as deterministic tools.
+     Verified against the real C6 export (`/tmp/apollo-c6-lib/lantern-prop-076553 v0001`).
+   - Remaining D tasks need owner approval before any download: D1 (FLUX.2 klein, BiRefNet,
+     mflux, stable-diffusion.cpp), D2 (trellis.cpp ≈ 16.5 GB), D7 (ComfyUI), D8 (remote providers).
 
 ## Blockers / approvals needed
 
 - trellis.cpp weights (≈ 16.5 GB), BiRefNet, stable-diffusion.cpp, ComfyUI: owner's approval before download.
 - PAGAN/SEGAN install (session 2).
-- Nothing is committed yet; the owner has not asked for a commit.
 
 ## Useful facts
 
@@ -104,3 +111,5 @@ The browser test from session 3 wrote only to a scratch library, never to `~/apo
   `npm install --package-lock-only --legacy-peer-deps` (npm refuses otherwise because of #17's peer conflict).
 - Turbopack dev can keep a stale server module after an edit changes a function's signature: restart the dev server.
 - Browser verification (see `docs/DEVELOPMENT.md` §6b): `await browser.open({name, url: "http://127.0.0.1:4851/<page>", headed: true, viewport: {width:1280, height:800}})`, then `tab.waitForUrl`, `tab.waitForText`, `tab.screenshot({fullPage:true})`, `read(shot + "?q=<question>")`, `tab.close`. Dev server runs on `PORT` (default 4851); a stale `next dev` may be on another port — check `.next/dev/logs/next-development.log` or `curl`.
+- Disclosure report CLI: `python -m tools asset disclosure <id> [--version v0001] --to <dir>
+  [--format both|json|md] [--json]`; wraps a single-asset report into library shape for Markdown.

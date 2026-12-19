@@ -97,6 +97,7 @@ class Provider(abc.ABC):
     requirements: Requirements
     licences: list[LicenceRecord]
     remote: bool = False     # True: never used unless the user opts in for this run
+    generative_ai: bool = False  # True: the provider's model-generated output counts as AI-generated for Steam disclosure
 
     @abc.abstractmethod
     def detect(self) -> ProviderStatus:
@@ -109,10 +110,15 @@ class Provider(abc.ABC):
     def capability(self, cap_id: str) -> Capability | None:
         return next((c for c in self.capabilities if c.id == cap_id), None)
 
+    def is_generative_ai(self) -> bool:
+        """True when this provider is a generative-AI model (counts toward Steam disclosure)."""
+        return bool(self.generative_ai)
+
     def describe(self, hw: Hardware | None = None, status: ProviderStatus | None = None) -> dict:
         status = status or self.detect()
         out = {
             "id": self.id, "name": self.name, "kind": self.kind, "homepage": self.homepage, "remote": self.remote,
+            "generative_ai": self.generative_ai,
             "capabilities": [asdict(c) for c in self.capabilities],
             "requirements": asdict(self.requirements),
             "licences": [lic.to_dict() for lic in self.licences],
@@ -193,8 +199,10 @@ def default_registry() -> Registry:
     from tools.core.plugins import load_plugins
 
     reg = Registry()
-    for p in (FileImport(), BlenderProcedural(), Pixal3D(), BlenderThumbnail(), BlenderProcessor(), GltfInspector(), GodotImport(),
-              Kiln3D(), Pagan(), Segan()):
+    providers = [FileImport(), BlenderProcedural(), Pixal3D(), BlenderThumbnail(), BlenderProcessor(),
+                 GltfInspector(), GodotImport(), Kiln3D(), Pagan(), Segan()]
+    providers[2].generative_ai = True  # Pixal3D generates output from a model
+    for p in providers:
         reg.register(p)
     load_plugins(reg)
     return reg

@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased: session 5, 2026-12-18
+
+### Added
+- D9 Steam AI-content disclosure export: `backend/tools/core/disclosure.py` builds a JSON and a
+  Markdown report listing which exported assets were made or changed with generative AI, and how,
+  plus their licence components, for Steam's Content Survey. Deterministic compilers (KILN,
+  PAGAN, SEGAN, Blender scripts) are listed as tools, not generative AI.
+- CLI: `asset disclosure <id> [--version] --to <dir> [--format both|json|md] [--json]` writes
+  `report.json` and `report.md`; verified against the real C6 export
+  (`/tmp/apollo-c6-lib/lantern-prop-076553 v0001`: Pixal3D flagged generative AI, Blender/Godot/
+  file-import listed as deterministic tools).
+- `Provider.generative_ai` flag (+ `is_generative_ai()`, exposed in `describe()`); Pixal3D set to
+  generative_ai=True in `default_registry()`.
+- `backend/tools/tests/test_disclosure.py`: 6 unit tests (generative AI vs deterministic tools,
+  non-exported versions skipped, blocked licences flagged, library aggregation, Markdown output).
+
 ## Unreleased: session 4, 2026-12-18
 
 ### Added

@@ -14,6 +14,7 @@
 
 - Regression set: `backend/tools/tests/test_regression.py` — 2 pinned prop-3d runs (crate, barrel, procedural source, real Blender 5.3 + Godot 4.7.2) asserting completed / exported / validation-pass / manifest sha, with a per-run timing baseline in `test_regression.baseline.json` (2× baseline flags a regression). Skipped when Blender/Godot absent.
 - Benchmark command: `python -m tools benchmark run <pipeline>` runs a pipeline once in a temp library and records wall time + peak child RSS, appended to `benchmark_baseline.json`. Measured runs (crate, barrel prop-3d) added to `docs/RESEARCH/HARDWARE.md` §4.
+- Upgrade guidance: `python -m tools upgrade check` compares installed tool versions against `docs/DEVELOPMENT.md` §1 minimums.
 
 - Asset page gains a **Compare** tab: `VersionCompare` component (`components/studio/version-compare.tsx`) shows any two processed versions of an asset side by side, each with its GLB viewer, file size and stage/provider line, driven by two version pickers. Tab is fetched on demand (full version records via `/api/assets/<id>/versions/<version>`).
   - `app/assets/[id]/page.tsx`: `Compare` tab wired into the existing Tabs; controlled tab state; version records loaded on first open of the compare tab.

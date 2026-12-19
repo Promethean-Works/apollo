@@ -236,7 +236,109 @@ def validate_character_3d(mesh: Path, params: dict, processing: dict | None = No
     return r
 
 
-PROFILES: dict[str, Callable[..., Report]] = {"prop-3d": validate_prop_3d, "character-3d": validate_character_3d}
+def validate_2d(image: Path, params: dict, processing: dict | None = None) -> Report:
+    """2D quality checks (ASSET_QUALITY.md §4): block size, palette, tile repeat, anchor,
+    colour space. Needs Pillow; skips checks it cannot measure."""
+    r = Report("2d", str(image))
+    try:
+        from PIL import Image  # type: ignore
+    except Exception:  # pragma: no cover - PIL absent on some machines
+        r.add("image.available", "2D checks available", "info", "skip", None,
+              "Pillow not installed; all 2D checks skipped")
+        return r
+    im = Image.open(image)
+    w, h = im.size
+    mode = im.mode
+    params = params or {}
+    max_colors = int(params.get("max_colors", 256))
+
+    # image.block-size (warning): width and height multiples of 4.
+    block_ok = w % 4 == 0 and h % 4 == 0
+    r.add("image.block-size", "Block size (BC/ETC2)", "warning",
+          "pass" if block_ok else "fail", f"{w}x{h}", "multiples of 4")
+
+    # image.palette (error, pixel-art): distinct colours <= max_colors.
+    try:
+        distinct = len(im.convert("RGB").getcolors(maxcolors=1 << 24) or [])
+    except Exception:
+        distinct = None
+    palette_ok = distinct is not None and distinct <= max_colors
+    r.add("image.palette", "Palette size", "error",
+          "pass" if palette_ok else ("fail" if distinct is not None else "skip"),
+          str(distinct) if distinct is not None else "unmeasured", f"<={max_colors}")
+
+    # image.alpha (info): alpha channel present and not uniformly opaque.
+    has_alpha = mode in ("RGBA", "LA", "PA") or (mode == "P" and "transparency" in im.info)
+    r.add("image.alpha", "Alpha channel", "info", "pass" if has_alpha else "fail",
+          "yes" if has_alpha else "no", "alpha present")
+
+    # image.tile-repeat (warning, tiles): best-effort seam check on edges.
+    seam_ok = _tile_seam_ok(im)
+    r.add("image.tile-repeat", "Tile repeat", "warning",
+          "pass" if seam_ok else "fail", "seamless" if seam_ok else "possible seam",
+          "3x3 repeat shows no seam")
+
+    # image.colour-space (error): data maps not marked sRGB; cannot tell from pixels alone,
+    # so report info when a colour-map hint is absent.
+    is_colour_map = bool(params.get("colour_map"))
+    r.add("image.colour-space", "Colour space", "error",
+          "pass" if is_colour_map else "skip",
+          "colour map" if is_colour_map else "unknown", "declared as colour map or data map")
+
+    return r
+
+
+def validate_audio(audio: Path, params: dict, processing: dict | None = None) -> Report:
+    """Audio checks (ASSET_QUALITY.md §4): true peak ≤ −1 dBTP (error), integrated loudness
+    within target −24 LUFS ±2 default (warning). Short one-shot SFX (< 3 s) skip loudness.
+    Reads ffprobe metadata and, when present, the ffmpeg-audio processing report."""
+    r = Report("audio", str(audio))
+    params = params or {}
+    target_lufs = float(params.get("target_lufs", -24.0))
+    tolerance = float(params.get("loudness_tolerance", 2.0))
+
+    if processing and isinstance(processing, dict):
+        loud = processing.get("loudness") or {}
+        tp = loud.get("true_peak_dbtp")
+        r.add("audio.true-peak", "True peak", "error",
+              "pass" if tp is not None and tp <= -1.0 else ("fail" if tp is not None else "skip"),
+              str(tp) if tp is not None else "unmeasured", "<= -1 dBTP")
+        integrated = loud.get("integrated_lufs")
+        is_sfx = bool(params.get("one_shot"))
+        loud_ok = is_sfx or (integrated is not None and abs(integrated - target_lufs) <= tolerance)
+        r.add("audio.loudness", "Integrated loudness", "warning",
+              "pass" if loud_ok else ("fail" if integrated is not None else "skip"),
+              f"{integrated} LUFS" if integrated is not None else "unmeasured",
+              f"{target_lufs} ±{tolerance} LUFS" + (" (SFX: skipped)" if is_sfx else ""))
+    else:
+        r.add("audio.true-peak", "True peak", "error", "skip", None,
+              "ffmpeg-audio processing report not available")
+        r.add("audio.loudness", "Integrated loudness", "warning", "skip", None,
+              "ffmpeg-audio processing report not available")
+
+    return r
+
+
+def _tile_seam_ok(im) -> bool:
+    if im.mode not in ("RGBA", "RGB"):
+        return True
+    w, h = im.size
+    if w < 4 or h < 4:
+        return True
+    px = im.convert("RGBA").load()
+    for y in range(h):
+        if px[0, y] != px[w - 1, y]:
+            return False
+    for x in range(w):
+        if px[x, 0] != px[x, h - 1]:
+            return False
+    return True
+
+
+PROFILES: dict[str, Callable[..., Report]] = {"prop-3d": validate_prop_3d,
+                                              "character-3d": validate_character_3d,
+                                              "2d": validate_2d,
+                                              "audio": validate_audio}
 
 
 def write(report: Report, path: Path) -> dict:

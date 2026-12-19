@@ -1,5 +1,29 @@
 # Changelog
 
+## Unreleased: session 7, 2026-12-19
+
+### Added
+- Milestone D providers (implemented, not downloaded; all report `not-installed` until the installer
+  agent provides the tools — nothing is downloaded from Apollo):
+  - `backend/tools/core/providers/trellis.py`: `trellis-cpp` (http, `mesh.generate.from-image`),
+    localhost-only server; never starts or downloads anything.
+  - `backend/tools/core/providers/ace_step.py`: `ace-step` (python-worker, `audio.generate.music`),
+    local ACE-Step 1.5.
+  - `backend/tools/core/providers/ffmpeg_audio.py`: `ffmpeg-audio` (local-process, `audio.process`) —
+    loudness/true peak per ASSET_QUALITY §4.
+  - `backend/tools/core/providers/twod.py`: `2d` (local-process, `image.pack.atlas` + `image.check.2d`) —
+    block size, palette, tile repeat, colour space; Pillow optional.
+  - `backend/tools/core/providers/unreal.py`: `unreal-import` (engine, `engine.import-check.unreal`).
+  - `backend/tools/core/providers/comfyui.py`: `comfyui` (http, localhost-only, `--offline`, no Manager,
+    safetensors/GGUF only — SECURITY.md §5).
+  - `backend/tools/core/providers/meshy.py`: `meshy` (remote=True, per-run opt-in, MESHY_API_KEY).
+  - `backend/tools/core/providers/__init__.py`: all seven registered in `default_registry()`.
+  - `backend/tools/core/validation.py`: `validate_2d` + `validate_audio` profiles added to `PROFILES`.
+  - `docs/INTEGRATION_CONTRACT.md`: pagan/segan marked verified; provider→capability map added.
+
+- `backend/tools/tests/test_core.py`: 5 new validation tests (2D block size/palette/Pillow-skip,
+  audio true peak/loudness).
+
 ## Unreleased: session 6, 2026-12-19
 
 ### Added
@@ -12,6 +36,15 @@
   - Provider registered in `default_registry()`; `mesh.rig` capability added to `docs/INTEGRATION_CONTRACT.md`.
 - `backend/tools/tests/test_core.py`: 2 character validation tests (rigged passes / unrigged fails) plus
   `RealCharacterRigTest` (real Blender rigify run end to end, `character-3d` → `exported`).
+
+- PAGAN + SEGAN real-build verified (KNOWN_ISSUES #14–15 follow-up from session 2):
+  - `backend/tools/core/providers/textart.py`: PAGAN `_after_init` hook creates a default palette after
+    `pagan-gen init` so `build` works; PAGAN/SEGAN `requirements.evidence` updated from "unverified" to
+    measured (macOS arm64); licence records note code LICENSE read (Apache-2.0).
+  - `backend/tools/tests/test_textart.py`: `PaganBuildTest` (sprite build → PNG, refused without source) and
+    `SeganBuildTest` (sfx build → WAV, FREESOUND_API_KEY scrubbed); 13 tests total, all real where the tool
+    is installed.
+
 
 - D1 `prop-3d-from-brief`: brief → concept image → background removal → prop-3d mesh → exported.
   - `backend/tools/core/providers/mflux.py`: `mflux-flux2` provider (`image.generate`) runs FLUX.2 Klein 4B

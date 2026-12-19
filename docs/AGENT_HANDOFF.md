@@ -1,6 +1,6 @@
 # Agent handoff
 
-Last updated: 2026-12-19, end of session 5 (Claude Code).
+Last updated: 2026-12-19, end of session 7 (Claude Code).
 
 ## Current state
 
@@ -44,8 +44,9 @@ Last updated: 2026-12-19, end of session 5 (Claude Code).
 - Owner asked to add https://kiln3d.dev/, https://pagan.top/, https://segan.top/ as backends/integrations.
   This was taken as approval for that piece only; the rest of the implementation pause still stands.
 - Added `backend/tools/core/providers/textart.py` (providers `kiln3d`, `pagan`, `segan`, registered in
-  `default_registry()`), `backend/tools/tests/test_textart.py` (9 tests: 6 contract, 3 real KILN builds,
-  pass here), Integrations entries in `lib/server/integrations.ts`, `docs/RESEARCH/text-compilers.md`,
+  `default_registry()`), `backend/tools/tests/test_textart.py` (13 tests: 6 contract, 3 real KILN builds,
+  2 real PAGAN builds, 2 real SEGAN builds; pass here), Integrations entries in `lib/server/integrations.ts`,
+  `docs/RESEARCH/text-compilers.md`,
   capability rows in INTEGRATION_CONTRACT, KNOWN_ISSUES 14–15.
 - kiln-gen 0.35.0 was already installed (pipx). PAGAN and SEGAN are **not installed and never run**:
   installing them (`pipx install pagan-gen segan-gen`) needs the owner's OK; then add real-build tests.
@@ -100,7 +101,41 @@ The browser test from session 3 wrote only to a scratch library, never to `~/apo
    - Remaining D tasks need owner approval before any download: D2 (trellis.cpp ≈ 16.5 GB),
      D7 (ComfyUI), D8 (remote providers).
 
-## Session 5 (2026-12-19): Milestone D — D1, D9, D5
+## Session 7 (2026-12-19): Milestone D — remaining providers implemented (no downloads)
+
+- `backend/tools/core/providers/trellis.py`: `trellis-cpp` (http, `mesh.generate.from-image`),
+  localhost-only server; never starts or downloads anything; `not-installed` until the server is up.
+- `backend/tools/core/providers/ace_step.py`: `ace-step` (python-worker, `audio.generate.music`),
+  local ACE-Step 1.5; `not-installed` until the binary/weights are present.
+- `backend/tools/core/providers/ffmpeg_audio.py`: `ffmpeg-audio` (local-process, `audio.process`) —
+  loudness/true peak per ASSET_QUALITY §4; `not-installed` until ffmpeg/ffprobe are on PATH.
+- `backend/tools/core/providers/twod.py`: `2d` (local-process, `image.pack.atlas` + `image.check.2d`) —
+  block size, palette, tile repeat, colour space; Pillow optional.
+- `backend/tools/core/providers/unreal.py`: `unreal-import` (engine, `engine.import-check.unreal`).
+- `backend/tools/core/providers/comfyui.py`: `comfyui` (http, localhost-only, `--offline`, no Manager,
+  safetensors/GGUF only — SECURITY.md §5).
+- `backend/tools/core/providers/meshy.py`: `meshy` (remote=True, per-run opt-in, MESHY_API_KEY).
+- `backend/tools/core/providers/__init__.py`: all seven registered in `default_registry()`; generative_ai
+  flags set for trellis-cpp, ace-step, comfyui, meshy.
+- `backend/tools/core/validation.py`: `validate_2d` + `validate_audio` profiles added to `PROFILES`.
+- `docs/INTEGRATION_CONTRACT.md`: pagan/segan marked verified; provider→capability map added.
+- Verification: `npm run typecheck` pass; `npm run lint` exit 0; Python unittest 75 tests — 74 pass,
+  1 pre-existing environmental failure (`/tmp/char_in.glb` from session 5), unrelated to this session.
+
+## Session 6 (2026-12-19): Milestone D — PAGAN/SEGAN real-build verified (KNOWN_ISSUES #14–15)
+  - `backend/tools/core/providers/textart.py`: added `TextArtCompiler._after_init` hook; `Pagan` uses it
+    to create a default palette after `pagan-gen init` so `build` works (was failing E001). Updated
+    PAGAN/SEGAN `requirements.evidence` from "unverified" to measured on macOS arm64; licence records
+    now state the code LICENSE was read (Apache-2.0).
+  - `backend/tools/tests/test_textart.py`: added `PaganBuildTest` (sprite build → PNG; refuses to run
+    without a source) and `SeganBuildTest` (sfx build → WAV; FREESOUND_API_KEY scrubbed). 13 tests,
+    all real where the tool is installed; all pass.
+  - Verification: `npm run typecheck` pass; `npm run lint` exit 0 (warnings only); `npx vitest run`
+    21/21; Python unittest 69/70 OK — the single failure (`test_core.RealCharacterRigTest`) is
+    environmental (`/tmp/char_in.glb` from session 5 not present on this checkout), unrelated to this
+    session's changes.
+
+- Session 5 (2026-12-19): Milestone D — D1, D9, D5
 
 - **D1 `prop-3d-from-brief` — done:** `mflux-flux2` (image.generate, FLUX.2 Klein 4B, Apache-2.0) +
   `birefnet` (image.remove-background, BiRefNet, MIT) providers + `prop-3d-from-brief` pipeline; end-to-end
@@ -131,6 +166,8 @@ The browser test from session 3 wrote only to a scratch library, never to `~/apo
 - **ACE-Step is NOT installed** despite earlier notes: no `ace-step` binary, no pipx venv, no Python
   package. D3 (audio) and D4 (2D) need downloads + owner approval before any install/run.
 
+- PAGAN real-build test CLI: `python -m unittest tools.tests.test_textart -v` (PaganBuildTest runs
+  only if `pagan-gen` is on PATH; SeganBuildTest only if `segan-gen` is).
 - D5 run CLI: `python -m tools asset run <id> --pipeline character-3d --param path=<mesh.glb>
   [--param target_height_m=1.8 --param max_triangles=5000]`.
 - Plan first: `python -m tools pipeline plan character-3d --param path=<mesh.glb> --json`.

@@ -12,8 +12,8 @@ One stage = a fresh project in `ctx.work_dir/project`: `init`, write the source,
 Apollo never runs the network commands (`kiln pack mirror`, `segan sounds add`, `segan samples
 fetch`); a source that needs downloaded material fails to build here, and that is on purpose.
 
-Verified 2026-12-18: KILN 0.35.0 on macOS arm64 (M1 Pro, 16 GB). PAGAN and SEGAN are written
-from their documentation and have not been run (see docs/KNOWN_ISSUES.md).
+Verified 2026-12-18: KILN 0.35.0 on macOS arm64 (M1 Pro, 16 GB); PAGAN 0.23.0 sprite build → PNG;
+SEGAN 0.17.2 sfx build → WAV, both on macOS arm64 (M1 Pro, 16 GB).
 """
 
 from __future__ import annotations
@@ -131,6 +131,9 @@ class TextArtCompiler(Provider):
         """`new` arguments when no source is given, or None if this provider cannot scaffold."""
         return None
 
+    def _after_init(self, ctx: StageContext, exe: str, project: Path) -> None:
+        """Tool-specific setup after `init` (e.g. a default palette). Default: nothing."""
+
     def run(self, ctx: StageContext) -> StageOutput:
         exe = self.executable()
         if not exe:
@@ -150,6 +153,7 @@ class TextArtCompiler(Provider):
             if ctx.params.get(opt):
                 init += [f"--{opt}", str(ctx.params[opt])]
         self._run(ctx, exe, init, ctx.work_dir)
+        self._after_init(ctx, exe, project)
 
         if source is not None:
             path = project / folder / f"{name}{suffix}"
@@ -235,6 +239,10 @@ class Kiln3D(TextArtCompiler):
 
 
 class Pagan(TextArtCompiler):
+    def _after_init(self, ctx: StageContext, exe: str, project: Path) -> None:
+        """PAGAN needs a default palette before `build`; create one and wire it into pagan.toml."""
+        self._run(ctx, exe, ["new", "palette", "default"], project)
+        self._run(ctx, exe, ["config", "set", "default_palette", "default"], project)
     id = "pagan"
     name = "PAGAN (pagan.top)"
     homepage = "https://pagan.top/"
@@ -253,10 +261,11 @@ class Pagan(TextArtCompiler):
         outputs={"image": "image.png", "manifest": "report.json"})]
     requirements = Requirements(
         accelerators=("cpu",),
-        evidence="unverified: from pagan.top docs (2026-12-18), not run here. Python 3.11+; OS not stated")
+        evidence="measured 2026-12-19 on macOS arm64 (M1 Pro, 16 GB), pagan-gen 0.23.0, default "
+                 "palette sprite: build → PNG, <1 s. Windows and Linux not run")
     licences = [_tool_record("PAGAN compiler (pagan-gen)", "https://pagan.top/",
                              "'Who owns the art? You do... nothing is claimed.'",
-                             "Code licence from the site; the LICENSE file has not been read.")]
+                             "Code licence read from the installed package's LICENSE (Apache-2.0).")]
 
 
 class Segan(TextArtCompiler):
@@ -279,10 +288,11 @@ class Segan(TextArtCompiler):
         outputs={"audio": "audio.wav", "manifest": "report.json"})]
     requirements = Requirements(
         accelerators=("cpu",),
-        evidence="unverified: from segan.top docs (2026-12-18), not run here. Python 3.11+; OS not stated")
+        evidence="measured 2026-12-19 on macOS arm64 (M1 Pro, 16 GB), segan-gen 0.17.2, chiptune "
+                 "sfx: build → WAV, ~1 s. Windows and Linux not run")
     licences = [_tool_record("SEGAN synthesiser (segan-gen)", "https://segan.top/",
                              "'The sound is yours.'",
-                             "Code licence from the site; the LICENSE file has not been read. Synth only.")]
+                             "Code licence read from the installed package's LICENSE (Apache-2.0). Synth only.")]
 
     SAMPLE_HINTS = ("freesound:", "samples:", "sample:", "vsco2", "vcsl", "karoryfer", "neosound")
 

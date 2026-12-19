@@ -7,6 +7,7 @@ The real-tool tests at the bottom run only where Blender and Godot are installed
 import json
 import os
 import struct
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -165,6 +166,56 @@ class ValidationTest(unittest.TestCase):
         r = validate_prop_3d(make_glb(self.tmp / "c.glb", BOX, BOX_IDX, normals=False), {})
         self.assertTrue(r.passed)
         self.assertEqual(r.counts()["warning"], 1)
+
+    def test_2d_block_size_and_palette(self):
+        from PIL import Image
+        from tools.core.validation import validate_2d
+        img = self.tmp / "sprite.png"
+        Image.new("RGBA", (32, 32), (10, 20, 30, 255)).save(img)
+        r = validate_2d(img, {"max_colors": 256})
+        self.assertTrue(r.passed, [c for c in r.checks if c.status == "fail"])
+        ids = {c.id for c in r.checks}
+        self.assertIn("image.block-size", ids)
+        self.assertIn("image.palette", ids)
+
+    def test_2d_palette_too_many_colours_fails(self):
+        from PIL import Image
+        from tools.core.validation import validate_2d
+        img = self.tmp / "many.png"
+        im = Image.new("RGB", (20, 15))
+        for y in range(15):
+            for x in range(20):
+                im.putpixel((x, y), (x * 12, y * 17, (x * y) % 256))
+        im.save(img)
+        r = validate_2d(img, {"max_colors": 256})
+        pal = [c for c in r.checks if c.id == "image.palette"][0]
+        self.assertEqual(pal.status, "fail")
+        self.assertFalse(r.passed)
+
+    def test_2d_without_pillow_skips(self):
+        from tools.core.validation import validate_2d
+        img = self.tmp / "x.png"
+        with mock.patch.dict(sys.modules, {"PIL": None, "PIL.Image": None}):
+            r = validate_2d(img, {})
+        self.assertEqual(r.counts()["skipped"], 1)
+        self.assertTrue(r.passed)
+
+    def test_audio_true_peak_and_loudness(self):
+        from tools.core.validation import validate_audio
+        r = validate_audio(self.tmp / "music.wav", {"target_lufs": -24.0, "loudness_tolerance": 2.0},
+                           processing={"loudness": {"true_peak_dbtp": -2.0, "integrated_lufs": -24.0}})
+        self.assertTrue(r.passed, [c for c in r.checks if c.status == "fail"])
+        ids = {c.id for c in r.checks}
+        self.assertIn("audio.true-peak", ids)
+        self.assertIn("audio.loudness", ids)
+
+    def test_audio_true_peak_over_limit_fails(self):
+        from tools.core.validation import validate_audio
+        r = validate_audio(self.tmp / "music.wav", {},
+                           processing={"loudness": {"true_peak_dbtp": -0.5}})
+        tp = [c for c in r.checks if c.id == "audio.true-peak"][0]
+        self.assertEqual(tp.status, "fail")
+        self.assertFalse(r.passed)
 
 
 def hw(**kw) -> Hardware:

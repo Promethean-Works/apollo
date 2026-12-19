@@ -24,8 +24,8 @@ registry lists which providers can do it; the user or the pipeline default picks
 | `mesh.generate.from-image` | `image` (`image.png`), seed → `mesh` (`mesh.glb`) |
 | `mesh.generate.from-text` | prompt, seed → `mesh` *(remote providers only so far)* |
 | `mesh.compile.from-text` | `source` (a compiler's own text format, e.g. `.kiln.yaml`), name → `mesh`, `manifest` (provider `kiln3d`) |
-| `image.compile.from-text` | `source` (`.sprite.yaml` / `.model.yaml`), name → `image` sprite sheet, `manifest` (provider `pagan`, unverified) |
-| `audio.compile.from-text` | `source` (`.sfx.yaml` / `.song.yaml`), name → `audio` (`audio.wav`/`audio.ogg`), `manifest` (provider `segan`, unverified) |
+| `image.compile.from-text` | `source` (`.sprite.yaml` / `.model.yaml`), name → `image` sprite sheet, `manifest` (provider `pagan`, verified 2026-12-19) |
+| `audio.compile.from-text` | `source` (`.sfx.yaml` / `.song.yaml`), name → `audio` (`audio.wav`/`audio.ogg`), `manifest` (provider `segan`, verified 2026-12-19) |
 | `mesh.inspect` | `mesh` → `report` (`report.json`) |
 | `mesh.process` | `mesh`, budget, target height, join, UVs → `mesh`, `report` |
 | `mesh.rig` | `mesh` → `mesh` (rigged glTF/GLB with a skeleton and skin weights), `report` *(Blender Rigify)* |
@@ -37,6 +37,26 @@ registry lists which providers can do it; the user or the pipeline default picks
 | `audio.process` | `audio`, loudness target, trim, loop → `audio`, `report` *(designed)* |
 
 New ids are added in this table first. Names are `domain.verb[.qualifier]`.
+
+## 2a. Provider → capability map (Milestone D)
+
+| Provider | Capability | Kind | Status |
+|---|---|---|---|
+| `blender-procedural` | `mesh.generate.procedural` | blender | installed |
+| `kiln3d` | `mesh.compile.from-text` | local-process | installed |
+| `pagan` | `image.compile.from-text` | local-process | installed |
+| `segan` | `audio.compile.from-text` | local-process | installed |
+| `assetfurnace-pixal3d` | `mesh.generate.from-image` | python-worker | not-installed (8.4 GB weights) |
+| `mflux-flux2` | `image.generate` | python-worker | not-installed (MLX venv) |
+| `birefnet` | `image.remove-background` | python-worker | not-installed (MLX venv) |
+| `blender-rigify` | `mesh.rig` | blender | installed |
+| `trellis-cpp` | `mesh.generate.from-image` | http | not-installed (server + 16.5 GB weights) |
+| `2d` | `image.pack.atlas`, `image.check.2d` | local-process | not-installed (Pillow) |
+| `ace-step` | `audio.generate.music` | python-worker | not-installed (weights) |
+| `ffmpeg-audio` | `audio.process` | local-process | not-installed (ffmpeg) |
+| `unreal-import` | `engine.import-check.unreal` | engine | not-installed (Unreal) |
+| `comfyui` | `image.generate` | http | not-installed (server, localhost-only) |
+| `meshy` | `mesh.generate.from-image` | remote | not-configured (opt-in, MESHY_API_KEY) |
 
 ## 3. The provider interface
 

@@ -101,5 +101,84 @@ class KilnBuildTest(unittest.TestCase):
                 Kiln3D().run(_ctx(Path(d), source="name: broken\nparts: 12\n"))
 
 
+@unittest.skipUnless(Pagan().detect().installed, "pagan-gen not installed")
+class PaganBuildTest(unittest.TestCase):
+    def test_sprite_builds_a_readable_png(self):
+        with tempfile.TemporaryDirectory() as d:
+            ctx = _ctx(Path(d), name="hero", source="""name: hero
+size: [16, 16]
+pivot: [8, 16]
+status: draft
+style_version: 1
+tags: []
+frames:
+  main: |
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+""")
+            out = Pagan().run(ctx)
+            image = out.artifacts["image"]
+            self.assertEqual(out.kinds["image"], "image.png")
+            self.assertTrue(image.is_relative_to(ctx.work_dir))
+            self.assertIn("manifest", out.artifacts)
+            self.assertTrue(image.exists())
+            self.assertGreater(image.stat().st_size, 0)
+            self.assertTrue(out.metadata["version"].startswith("pagan"))
+
+    def test_scaffold_without_source_is_refused(self):
+        # PAGAN needs an explicit source; it cannot scaffold from nothing here.
+        with tempfile.TemporaryDirectory() as d:
+            ctx = _ctx(Path(d), name="hero")
+            with self.assertRaises(ValueError):
+                Pagan().run(ctx)
+
+
+@unittest.skipUnless(Segan().detect().installed, "segan-gen not installed")
+class SeganBuildTest(unittest.TestCase):
+    def test_sfx_builds_a_readable_wav(self):
+        with tempfile.TemporaryDirectory() as d:
+            ctx = _ctx(Path(d), name="hit", source="""name: hit
+category: sfx
+duration: 0.3
+status: draft
+style_version: 1
+tags: []
+layers:
+  - id: tone
+    osc: pulse
+    duty: 0.5
+    pitch: [[0, C5], [0.1, G5]]
+    slide: true
+    env: [0.002, 0.08, 0.5, 0.1]
+    length: 0.15
+    gain: -6
+""")
+            out = Segan().run(ctx)
+            audio = out.artifacts["audio"]
+            self.assertIn(out.kinds["audio"], ("audio.wav", "audio.ogg"))
+            self.assertTrue(audio.is_relative_to(ctx.work_dir))
+            self.assertIn("manifest", out.artifacts)
+            self.assertTrue(audio.exists())
+            self.assertGreater(audio.stat().st_size, 0)
+            self.assertTrue(out.metadata["version"].startswith("segan"))
+
+    def test_segan_scrubs_freesound_key(self):
+        self.assertIn("FREESOUND_API_KEY", Segan.scrub_env)
+
+
 if __name__ == "__main__":
     unittest.main()

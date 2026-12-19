@@ -192,21 +192,29 @@ def default_registry() -> Registry:
     """Every built-in provider. Third-party providers: see docs/PLUGIN_SDK.md."""
     from tools.core.providers.assetfurnace import Pixal3D
     from tools.core.providers.blender import BlenderProcessor, BlenderProcedural, BlenderThumbnail
+    from tools.core.providers.comfyui import ComfyUI
     from tools.core.providers.godot import GodotImport
     from tools.core.providers.importer import FileImport
     from tools.core.providers.inspect import GltfInspector
+    from tools.core.providers.meshy import Meshy
     from tools.core.providers.textart import Kiln3D, Pagan, Segan
+    from tools.core.providers.trellis import TrellisCpp
+    from tools.core.providers.twod import TwoD
     from tools.core.providers.mflux import MfluxFlux2
     from tools.core.providers.birefnet import BirefNet
     from tools.core.providers.rigify import BlenderRigify
+    from tools.core.providers.ace_step import AceStep
+    from tools.core.providers.ffmpeg_audio import FfmpegAudio
+    from tools.core.providers.unreal import UnrealImport
     from tools.core.plugins import load_plugins
 
     reg = Registry()
     providers = [FileImport(), BlenderProcedural(), Pixal3D(), BlenderThumbnail(), BlenderProcessor(),
                  GltfInspector(), GodotImport(), Kiln3D(), Pagan(), Segan(), MfluxFlux2(), BirefNet(),
-                 BlenderRigify()]
+                 BlenderRigify(), TrellisCpp(), TwoD(), AceStep(), FfmpegAudio(),
+                 UnrealImport(), ComfyUI(), Meshy()]
     providers[2].generative_ai = True  # Pixal3D generates output from a model
-    providers[-3].generative_ai = True  # MFLUX FLUX.2 generates output from a model
+    providers[-10].generative_ai = True  # MFLUX FLUX.2 generates output from a model
     for p in providers:
         reg.register(p)
     load_plugins(reg)

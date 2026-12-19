@@ -183,6 +183,10 @@ export async function listJobs(project: string, filter?: { kind?: JobKind; limit
   const ids = allJobIds(project);
   const jobs = ids.map((id) => readJob(id, project)).filter((j): j is Job => !!j);
   jobs.sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
+  // Queue position: oldest queued heavy job is number 1; the running heavy job has none.
+  const queuedHeavy = jobs.filter((j) => j.lane === "heavy" && j.status === "queued");
+  queuedHeavy.sort((a, b) => (a.createdAt ?? "").localeCompare(b.createdAt ?? ""));
+  for (const [i, j] of queuedHeavy.entries()) j.queuePosition = i + 1;
   let result = jobs;
   if (filter?.kind) result = result.filter((j) => j.kind === filter.kind);
   if (filter?.threadId) result = result.filter((j) => j.threadId === filter.threadId);

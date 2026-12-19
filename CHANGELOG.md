@@ -5,6 +5,8 @@
 ### Added
 - Asset page gains a **Compare** tab: `VersionCompare` component (`components/studio/version-compare.tsx`) shows any two processed versions of an asset side by side, each with its GLB viewer, file size and stage/provider line, driven by two version pickers. Tab is fetched on demand (full version records via `/api/assets/<id>/versions/<version>`).
   - `app/assets/[id]/page.tsx`: `Compare` tab wired into the existing Tabs; controlled tab state; version records loaded on first open of the compare tab.
+- Jobs list page (`app/jobs/page.tsx`) now shows each queued heavy job's place in line ("number N in line"), matching the header's running/waiting count. Heavy work still runs one job at a time.
+  - `lib/server/jobs.ts`: `listJobs` computes `queuePosition` for queued heavy jobs (oldest first); `runQueuedNow` and `cancelJob` already act on queued jobs.
 
 ## Unreleased: session 8, 2026-12-19
 

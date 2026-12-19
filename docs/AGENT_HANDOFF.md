@@ -1,6 +1,6 @@
 # Agent handoff
 
-Last updated: 2026-12-19, end of session 9 (Claude Code).
+Last updated: 2026-12-19, end of session 10 (Claude Code).
 
 ## Current state
 
@@ -176,11 +176,16 @@ The browser test from session 3 wrote only to a scratch library, never to `~/apo
     (two real exported versions, v0001 crate + v0002 barrel): Compare tab loads, both pickers show v0001/v0002, two side-by-side
     GLB viewers mount, "against" selector present, no console errors.
 
+## Session 10 (2026-12-19): Milestone E — resource scheduling
+
+- Jobs list page (`app/jobs/page.tsx`) now shows each queued heavy job's place in line ("number N in line"), matching the header's running/waiting count. Heavy work runs one job at a time; `runQueuedNow` and `cancelJob` already act on queued jobs.
+  - `lib/server/jobs.ts`: `listJobs` computes `queuePosition` for queued heavy jobs (oldest first).
+  - Verified in a real headed browser tab against `http://127.0.0.1:4851/jobs`: 19 queued + 1 running prop-3d runs rendered "number 1 in line" through "number 12 in line" matching "1 running, 12 waiting" (the rest completed during the page load).
+
 ## Blockers / approvals needed
 
 - trellis.cpp weights (≈ 16.5 GB), ComfyUI: owner's approval before download.
-- Milestone E remaining pieces (no downloads needed; pick with the owner): resource scheduling, first-run setup wizard,
-  regression set and benchmarks, CI already done (KNOWN_ISSUES #13).
+- Milestone E remaining pieces (no downloads needed; pick with the owner): first-run setup wizard, regression set and benchmarks, CI already done (KNOWN_ISSUES #13). Resource scheduling done (this session).
 - **ACE-Step is NOT installed**: no `ace-step` binary, no pipx venv, no Python package. D3 audio's
   ffmpeg/ffmpeg-audio part and D4 2D (Pillow) are verified end to end with real tools (ffmpeg on PATH,
   Pillow 13.0.0) — `test_d34.py` 5 tests pass. The `audio.generate.music` ACE-Step part still needs the

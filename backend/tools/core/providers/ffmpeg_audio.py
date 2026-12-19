@@ -86,15 +86,21 @@ def _run_ebur128(ffprobe: str | None, ffmpeg: str | None, inp: Path, log: Path) 
     result: dict = {}
     for line in out.splitlines():
         line = line.strip()
-        if "I:" in line and "LUFS" in line:
-            parts = line.split()
+        parts = line.split()
+        if not parts:
+            continue
+        # Integrated loudness: the summary line starts with "I:" (per-frame lines start
+        # with "[Parsed_ebur128_0 @ ..."). Take the last one seen, i.e. the summary.
+        if parts[0] == "I:" and "LUFS" in parts:
             try:
-                result["integrated_lufs"] = float([p for p in parts if p.endswith("LUFS")][0].split(":")[1])
+                result["integrated_lufs"] = float(parts[1])
             except (IndexError, ValueError):
                 pass
-        if "true peak" in line.lower():
+        # True peak: header line "True peak:" then "Peak: -18.1 dBFS".
+        if parts[0].rstrip(":").lower() == "peak" and "true_peak_dbtp" not in result:
+            # parts: ["Peak:", "-18.1", "dBFS"]
             try:
-                result["true_peak_dbtp"] = float(line.split()[-1])
+                result["true_peak_dbtp"] = float(parts[1])
             except (IndexError, ValueError):
                 pass
     return result

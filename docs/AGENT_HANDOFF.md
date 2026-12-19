@@ -163,9 +163,20 @@ The browser test from session 3 wrote only to a scratch library, never to `~/apo
 ## Blockers / approvals needed
 
 - trellis.cpp weights (≈ 16.5 GB), ComfyUI: owner's approval before download.
-- **ACE-Step is NOT installed**: no `ace-step` binary, no pipx venv, no Python package. D3 audio and
-  D4 2D providers are implemented but report `not-installed` until the tools are present; no downloads
-  happen from Apollo.
+- **ACE-Step is NOT installed**: no `ace-step` binary, no pipx venv, no Python package. D3 audio's
+  ffmpeg/ffmpeg-audio part and D4 2D (Pillow) are verified end to end with real tools (ffmpeg on PATH,
+  Pillow 13.0.0) — `test_d34.py` 5 tests pass. The `audio.generate.music` ACE-Step part still needs the
+  download + owner approval; no downloads happen from Apollo.
+
+## Verified this session (session 8, 2026-12-19)
+
+- D3 `ffmpeg-audio`: fixed loudness/true-peak parser (was matching neither ffmpeg's summary `I:` line
+  nor its `Peak:` block → `_passes` always True); verified against real ffmpeg output. `test_d34.py`
+  FfmpegAudioTest (detect + process) passes.
+- D4 `2d`: atlas pack (`image.pack.atlas`) + 2D checks (`image.check.2d`), incl. failing block-size
+  case; `test_d34.py` TwoDTest (detect, pack, check pass/fail) passes.
+- Full Python suite: 80 tests, 79 pass; the single failure is pre-existing environmental
+  (`RealCharacterRigTest` needs `/tmp/char_in.glb`), unrelated.
 
 ## Install from the UI (session 6)
 

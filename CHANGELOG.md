@@ -24,6 +24,14 @@
 - `backend/tools/tests/test_core.py`: 5 new validation tests (2D block size/palette/Pillow-skip,
   audio true peak/loudness).
 
+- Fixed: `backend/tools/core/providers/ffmpeg_audio.py` loudness/true-peak parser matched neither
+  ffmpeg's summary line (`I: -21.8 LUFS`, value is the token after `I:`) nor its true-peak block
+  (`Peak: -18.1 dBFS` under a `True peak:` header), so `integrated_lufs`/`true_peak_dbtp` never
+  populated and `_passes` always returned True. Parser now reads the summary `I:` line and the
+  `Peak:` line; verified against real ffmpeg output.
+- `backend/tools/tests/test_d34.py`: 5 real-run provider tests for D3 (`ffmpeg-audio`) and D4
+  (`2d` atlas pack + 2D checks, incl. a failing block-size case), skipped when ffmpeg/Pillow are absent.
+
 ## Unreleased: session 6, 2026-12-19
 
 ### Added

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Folder, Plus } from "lucide-react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -14,8 +15,12 @@ import type { Project } from "@/lib/projects";
 import { Input } from "@/components/ui/input";
 
 export function ProjectSelector() {
+  const router = useRouter();
+  const params = useSearchParams();
+  const pathname = usePathname();
+  const current = params.get("project") ?? undefined;
+
   const [projects, setProjects] = useState<Project[]>([]);
-  const [selected, setSelected] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [newName, setNewName] = useState("");
   const [newRoot, setNewRoot] = useState("");
@@ -23,12 +28,16 @@ export function ProjectSelector() {
   useEffect(() => {
     fetch("/api/projects", { cache: "no-store" })
       .then((r) => r.json())
-      .then((data: Project[]) => {
-        const list = data ?? [];
-        setProjects(list);
-        if (!selected && list[0]) setSelected(list[0].name);
-      });
-  }, [selected]);
+      .then((data: Project[]) => setProjects(data ?? []));
+  }, []);
+
+  /** Navigate to the same page with `?project=<name>` so every API call on every page
+   *  runs in the selected project's context. Keeps all other search params intact. */
+  function selectProject(name: string) {
+    const next = new URLSearchParams(params);
+    next.set("project", name);
+    router.push(`${pathname}?${next.toString()}`, { scroll: false });
+  }
 
   async function createProject() {
     if (!/^[a-z0-9][a-z0-9_-]*$/.test(newName)) return;
@@ -42,22 +51,21 @@ export function ProjectSelector() {
       if (!res.ok) throw new Error((await res.json()).error);
       const project = await res.json();
       setProjects([...projects, project]);
-      setSelected(project.name);
+      setCreating(false);
+      setNewName("");
+      setNewRoot("");
+      selectProject(project.name);
     } catch (error) {
       alert((error as Error).message);
     } finally {
       setCreating(false);
-      setNewName("");
-      setNewRoot("");
     }
   }
-
-  const value = selected ?? projects[0]?.name ?? "default";
 
   return (
     <div className="flex items-center gap-2 border border-input bg-input px-3 py-1.5 rounded-md text-sm">
       <Folder className="size-3.5 shrink-0 text-muted-foreground" />
-      <Select value={value} onValueChange={setSelected}>
+      <Select value={current ?? "default"} onValueChange={selectProject}>
         <SelectTrigger className="w-40 shrink-0 border-none bg-transparent px-0 py-0 text-sm">
           <SelectValue placeholder="Project" />
         </SelectTrigger>

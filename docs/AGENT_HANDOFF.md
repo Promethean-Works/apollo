@@ -48,8 +48,9 @@ Last updated: 2026-12-19, end of session 7 (Claude Code).
   2 real PAGAN builds, 2 real SEGAN builds; pass here), Integrations entries in `lib/server/integrations.ts`,
   `docs/RESEARCH/text-compilers.md`,
   capability rows in INTEGRATION_CONTRACT, KNOWN_ISSUES 14–15.
-- kiln-gen 0.35.0 was already installed (pipx). PAGAN and SEGAN are **not installed and never run**:
-  installing them (`pipx install pagan-gen segan-gen`) needs the owner's OK; then add real-build tests.
+- kiln-gen 0.35.0 already installed (pipx). PAGAN (pagan-gen 0.23.0) and SEGAN (segan-gen 0.17.2) now
+  installed via pipx (owner OK given). Real builds verified end to end: PAGAN sprite sheet 16×16 RGBA +
+  manifest; SEGAN sfx WAV + manifest.
 - Not done: MCP servers for agent threads (`kiln-gen mcp --project <dir>`). It needs a decision on which
   folder each tool's project lives in (likely inside the game repo → ask first).
 
@@ -162,9 +163,9 @@ The browser test from session 3 wrote only to a scratch library, never to `~/apo
 ## Blockers / approvals needed
 
 - trellis.cpp weights (≈ 16.5 GB), ComfyUI: owner's approval before download.
-- PAGAN/SEGAN install (session 2).
-- **ACE-Step is NOT installed** despite earlier notes: no `ace-step` binary, no pipx venv, no Python
-  package. D3 (audio) and D4 (2D) need downloads + owner approval before any install/run.
+- **ACE-Step is NOT installed**: no `ace-step` binary, no pipx venv, no Python package. D3 audio and
+  D4 2D providers are implemented but report `not-installed` until the tools are present; no downloads
+  happen from Apollo.
 
 ## Install from the UI (session 6)
 

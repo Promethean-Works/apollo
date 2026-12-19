@@ -145,10 +145,12 @@ def handle(args: argparse.Namespace) -> int:
     if args.domain == "provider":
         reg = registry
         if args.provider_cmd == "list":
-            data = [p.describe() for p in reg.all()]
+            hw = probe()
+            data = [p.describe(hw) for p in reg.all()]
             if args.capability:
                 data = [d for d in data if any(c["id"] == args.capability for c in d["capabilities"])]
-            _print(data, args.json, "\n".join(f"{d['id']:<28} {d['status']['installed'] and 'installed' or 'missing'}" for d in data))
+            out = {"hardware": hw.to_dict(), "providers": data}
+            _print(out, args.json, "\n".join(f"{d['id']:<28} {d['status']['installed'] and 'installed' or 'missing'}" for d in data))
             return 0
         try:
             p = reg.get(args.id)

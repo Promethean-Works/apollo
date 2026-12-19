@@ -14,7 +14,7 @@ from pathlib import Path
 from unittest import mock
 
 from tools.core import glb, licensing, storage
-from tools.core.assets import Library
+from tools.core.assets import AssetNotFound, Library
 from tools.core.hardware import Accelerator, Hardware
 from tools.core.licensing import LicenceRecord, combine, worst
 from tools.core.pipeline import ParamSpec, Pipeline, PlanError, Stage, run, validate_dag
@@ -516,6 +516,27 @@ class RealProp3dTest(unittest.TestCase):
         manifest = json.loads((pkg / "test-crate.asset-manifest.json").read_text())
         self.assertEqual(manifest["artifacts"]["process:mesh"]["sha256"], storage.sha256(pkg / "test-crate.glb"))
 
+
+class DeleteTest(unittest.TestCase):
+    def setUp(self):
+        self.lib = Library(Path(tempfile.mkdtemp()))
+        self.asset = self.lib.create("To delete")
+        self.lib.new_version(self.asset["id"], "prop-3d", {"recipe": "crate"})
+        self.lib.new_version(self.asset["id"], "prop-3d", {"recipe": "barrel"})
+
+    def test_delete_removes_asset_and_all_versions(self):
+        self.lib.delete(self.asset["id"])
+        self.assertFalse((self.lib.root / self.asset["id"]).exists())
+        with self.assertRaises(AssetNotFound):
+            self.lib.get(self.asset["id"])
+
+    def test_delete_unknown_asset_raises(self):
+        with self.assertRaises(AssetNotFound):
+            self.lib.delete("no-such-asset")
+
+    def test_delete_rejects_escaping_ids(self):
+        with self.assertRaises(AssetNotFound):
+            self.lib.delete("../../etc")
 
 class InterruptedTest(unittest.TestCase):
     """A version whose lock owner process is gone was interrupted, not still running."""

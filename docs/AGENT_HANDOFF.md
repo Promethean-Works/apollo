@@ -1,6 +1,6 @@
 # Agent handoff
 
-Last updated: 2026-12-19, end of session 10 (Claude Code).
+Last updated: 2026-12-19, end of session 12 (Claude Code).
 
 ## Current state
 
@@ -200,6 +200,23 @@ The browser test from session 3 wrote only to a scratch library, never to `~/apo
 - Jobs list page (`app/jobs/page.tsx`) now shows each queued heavy job's place in line ("number N in line"), matching the header's running/waiting count. Heavy work runs one job at a time; `runQueuedNow` and `cancelJob` already act on queued jobs.
   - `lib/server/jobs.ts`: `listJobs` computes `queuePosition` for queued heavy jobs (oldest first).
   - Verified in a real headed browser tab against `http://127.0.0.1:4851/jobs`: 19 queued + 1 running prop-3d runs rendered "number 1 in line" through "number 12 in line" matching "1 running, 12 waiting" (the rest completed during the page load).
+
+## Session 12 (2026-12-19): asset deletion
+
+- **Asset deletion** (CLI + UI): removes an asset directory and every version and artifact from the
+  library. Permanent; exports copied to a game repo via `asset export --to` are untouched (Apollo never
+  writes there).
+  - `backend/tools/core/assets.py`: `Library.delete(asset_id)` validates the id (rejects path escape),
+    raises `AssetNotFound` when missing, then `shutil.rmtree`s the asset directory.
+  - `backend/tools/core/cli.py`: `asset delete` subcommand with `--yes` / `--json` flags. Requires
+    `--yes` when stdin is not a TTY.
+  - `backend/tools/tests/test_core.py`: `DeleteTest` (delete removes asset + all versions; unknown asset
+    and escaping ids raise `AssetNotFound`). Full suite 101 tests: 100 pass, 1 pre-existing environmental
+    failure (`RealCharacterRigTest` needs `/tmp/char_in.glb`), unrelated.
+  - `app/api/assets/[id]/delete/route.ts`: `DELETE` handler wrapping `asset delete --yes`.
+  - `app/assets/[id]/page.tsx`: destructive “Delete asset” button in the header (confirmation dialog, then redirect to the library).
+  - `components/studio/asset-card.tsx`: hover “Delete” button on every asset card (confirmation dialog).
+  - Typecheck (`tsc --noEmit`) exit 0; ESLint on all three files: no issues.
 
 ## Blockers / approvals needed
 

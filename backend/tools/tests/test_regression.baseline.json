@@ -1,10 +1,10 @@
 {
   "prop-3d/barrel": {
-    "seconds": 8.56,
-    "prev": 8.84
+    "seconds": 7.82,
+    "prev": 8.02
   },
   "prop-3d/crate": {
-    "seconds": 6.9,
-    "prev": 6.83
+    "seconds": 6.58,
+    "prev": 6.8
   }
 }

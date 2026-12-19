@@ -1,8 +1,8 @@
 "use client";
 
-import { FolderOutput, GitBranch, Loader2, RotateCcw } from "lucide-react";
+import { FolderOutput, GitBranch, Loader2, RotateCcw, Trash2 } from "lucide-react";
 import Link from "next/link";
-import { useParams, useSearchParams } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 import { JobView } from "@/components/job-view";
@@ -53,6 +53,8 @@ export default function AssetPage() {
   const [opened, setOpened] = useState<{ name: string; url: string } | null>(null);
   const [dest, setDest] = useState("");
   const [exporting, setExporting] = useState(false);
+  const router = useRouter();
+  const [deleting, setDeleting] = useState(false);
 
   if (error) return <><PageHeader title="Asset" /><p className="p-4 text-sm text-red-300">{error}</p></>;
   if (!asset) return <PageHeader title="Asset" description="Loading…" />;
@@ -85,12 +87,31 @@ export default function AssetPage() {
       setExporting(false);
     }
   }
+  async function deleteAsset() {
+    if (!asset) return;
+    if (!window.confirm(`Delete "${asset.name}" (${asset.id}) and all its versions? This cannot be undone.`)) return;
+    setDeleting(true);
+    try {
+      const res = await fetch(url(`/api/assets/${id}/delete`), { method: "DELETE" });
+      const body = await res.json();
+      if (!res.ok) return toast.error(body.error ?? `Could not delete ${asset.name}`);
+      toast.success(`Deleted ${asset.name}`);
+      router.push(url("/assets"));
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setDeleting(false);
+    }
+  }
 
   return (
     <>
       <PageHeader title={asset.name} description={`${asset.category} · ${asset.engine} · ${asset.id}${asset.brief ? ` · ${asset.brief}` : ""}`}>
         {canResume && <Button size="sm" variant="outline" onClick={resume}><RotateCcw /> Resume {version}</Button>}
         <Button size="sm" asChild><Link href={url(`/assets/new?asset=${id}${version ? `&from=${version}` : ""}`)}><GitBranch /> New version</Link></Button>
+        <Button size="sm" variant="destructive" onClick={deleteAsset} disabled={deleting}>
+          {deleting ? <Loader2 className="animate-spin" /> : <Trash2 />} Delete asset
+        </Button>
       </PageHeader>
       <div className="grid gap-4 p-4 lg:grid-cols-[220px_minmax(0,1fr)]">
         <Card className="h-fit">

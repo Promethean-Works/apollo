@@ -86,6 +86,10 @@ def add_parsers(subparsers) -> None:
     ad.add_argument("--format", choices=("json", "md", "both"), default="both",
                     help="Which report(s) to write (default: both)")
     ad.add_argument("--json", action="store_true", help="Also print the report as JSON")
+    ad = asub.add_parser("delete", help="Delete an asset and every version and artifact")
+    ad.add_argument("id")
+    ad.add_argument("--yes", action="store_true", help="Do not confirm; delete immediately")
+    ad.add_argument("--json", action="store_true", help="Print the result as JSON")
 
 
 def _disclosure(args, lib) -> int:
@@ -207,7 +211,7 @@ def handle(args: argparse.Namespace) -> int:
         return _upgrade(args)
 
     from tools.core import pipelines
-    from tools.core.assets import Library
+    from tools.core.assets import AssetNotFound, Library
     from tools.core.pipeline import run as run_pipeline
     from tools.core.procs import CancelFlag
 
@@ -267,6 +271,26 @@ def handle(args: argparse.Namespace) -> int:
                               allow_remote=args.allow_remote, log=lambda m: print(m, flush=True))
         print(f"Manifest: {lib.version_dir(args.id, version) / 'version.json'}")
         return 0 if result["status"] == "completed" else 1
+    if cmd == "delete":
+        try:
+            asset = lib.get(args.id)
+        except AssetNotFound:
+            _print({"ok": False, "error": f"asset {args.id!r} not found"}, args.json,
+                   f"✗ asset {args.id!r} not found")
+            return 1
+        if not args.yes and not sys.stdin.isatty():
+            _print({"ok": False, "error": f"refusing to delete {args.id} without --yes"}, args.json,
+                   f"✗ refusing to delete {args.id} without --yes")
+            return 1
+        if not args.yes:
+            n = len(asset.get("versions", []))
+            ans = input(f"Delete asset {args.id} ({asset['name']}) and all {n} version(s)? (yes/no): ")
+            if ans.strip().lower() != "yes":
+                print("Cancelled.", file=sys.stderr)
+                return 1
+        lib.delete(args.id)
+        _print({"ok": True, "id": args.id}, args.json, f"Deleted {args.id}")
+        return 0
     if cmd == "disclosure":
         return _disclosure(args, lib)
     if cmd == "export":

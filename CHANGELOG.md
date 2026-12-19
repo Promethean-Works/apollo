@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased: session 12, 2026-12-19
+
+### Added
+- Asset deletion everywhere — CLI and UI:
+  - `asset delete <id> [--yes]` removes an asset directory and every version and artifact
+  from the library (permanent; exports copied to a game repo are untouched). Requires `--yes` when stdin
+  is not a TTY.
+  - `backend/tools/core/assets.py`: `Library.delete(asset_id)` validates the id (rejects path escape),
+    raises `AssetNotFound` when missing, then `shutil.rmtree`s the asset directory.
+  - `backend/tools/core/cli.py`: `asset delete` subcommand with `--yes` / `--json` flags.
+  - `backend/tools/tests/test_core.py`: `DeleteTest` (delete removes asset + all versions; unknown asset
+    and escaping ids raise `AssetNotFound`). Full suite 101 tests: 100 pass, 1 pre-existing environmental
+    failure (`RealCharacterRigTest` needs `/tmp/char_in.glb`), unrelated.
+  - `app/api/assets/[id]/delete/route.ts`: `DELETE` handler wrapping `asset delete --yes`.
+  - `app/assets/[id]/page.tsx`: destructive “Delete asset” button in the header (confirmation dialog, then redirect to the library).
+  - `components/studio/asset-card.tsx`: hover “Delete” button on every asset card (confirmation dialog).
+
 ## Unreleased: Milestone E — first-run setup wizard
 
 ### Added

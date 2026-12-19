@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { JobView } from "@/components/job-view";
 import { LibraryFileDialog, LibraryFileList } from "@/components/studio/library-file";
 import { ModelView } from "@/components/studio/model-view";
+import { VersionCompare } from "@/components/studio/version-compare";
 import { PageHeader } from "@/components/page-header";
 import { LevelBadge, LicenceBadge, RunStatus } from "@/components/studio/badges";
 import { LicencePanel, StageTimeline, ValidationTable } from "@/components/studio/panels";
@@ -31,6 +32,20 @@ export default function AssetPage() {
   const version = picked ?? asset?.latest ?? null;
   const running = asset?.versions_detail.some((v) => v.status === "running");
   const { data: rec } = usePoll<VersionRecord>(version ? url(`/api/assets/${id}/versions/${version}`) : null, running ? 2000 : 10000);
+  const [tab, setTab] = useState("overview");
+  const [versionRecords, setVersionRecords] = useState<VersionRecord[]>([]);
+
+  // Full records of every version (artifacts included) for the compare tab, fetched on demand.
+  if (tab === "compare" && asset && versionRecords.length === 0 && asset.versions_detail.length > 0) {
+    (async () => {
+      const recs = await Promise.all(
+        asset.versions_detail.map((v) =>
+          fetch(url(`/api/assets/${id}/versions/${v.version}`)).then((r) => (r.ok ? r.json() : null)),
+        ),
+      );
+      setVersionRecords(recs.filter((r): r is VersionRecord => r !== null));
+    })();
+  }
   const lib = (rel: string) => url(libraryUrl(id, version ?? "", rel));
   const open = (rel: string) => setOpened({ name: rel, url: lib(rel) });
   const { data: validation } = usePoll<ValidationReport>(rec?.validation ? lib(rec.validation.report) : null, 0);
@@ -106,13 +121,14 @@ export default function AssetPage() {
             </div>
             {rec.error && <p className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-red-200">{rec.error}</p>}
 
-            <Tabs defaultValue="overview">
+            <Tabs value={tab} onValueChange={setTab}>
               <TabsList>
-                <TabsTrigger value="overview">Overview</TabsTrigger>
-                <TabsTrigger value="validation">Validation{rec.validation && !rec.validation.passed ? " ✗" : ""}</TabsTrigger>
-                <TabsTrigger value="licence">Licence</TabsTrigger>
-                <TabsTrigger value="provenance">Provenance</TabsTrigger>
-                <TabsTrigger value="export">Export</TabsTrigger>
+              <TabsTrigger value="overview">Overview</TabsTrigger>
+              <TabsTrigger value="validation">Validation{rec.validation && !rec.validation.passed ? " ✗" : ""}</TabsTrigger>
+              <TabsTrigger value="licence">Licence</TabsTrigger>
+              <TabsTrigger value="provenance">Provenance</TabsTrigger>
+              <TabsTrigger value="export">Export</TabsTrigger>
+              <TabsTrigger value="compare">Compare</TabsTrigger>
               </TabsList>
 
               <TabsContent value="overview" className="grid gap-4 pt-2 xl:grid-cols-2">
@@ -210,6 +226,15 @@ export default function AssetPage() {
                     )}
                   </CardContent>
                 </Card>
+              </TabsContent>
+              <TabsContent value="compare" className="grid gap-4 pt-2">
+                <Card>
+                  <CardHeader><CardTitle className="text-sm">Compare versions</CardTitle><CardDescription>View two processed versions of this asset side by side.</CardDescription></CardHeader>
+                  <CardContent>
+                    <VersionCompare assetId={asset.id} versions={versionRecords} />
+                  </CardContent>
+                </Card>
+                {versionRecords.length === 0 && tab === "compare" && <p className="text-sm text-muted-foreground">Loading versions…</p>}
               </TabsContent>
             </Tabs>
           </div>

@@ -1,6 +1,6 @@
 # Agent handoff
 
-Last updated: 2026-12-19, end of session 7 (Claude Code).
+Last updated: 2026-12-19, end of session 9 (Claude Code).
 
 ## Current state
 
@@ -165,9 +165,22 @@ The browser test from session 3 wrote only to a scratch library, never to `~/apo
 - Verification: `npm run typecheck` pass; `npm run lint` exit 0 (warnings only); `npx vitest run` 21/21;
   Python unittest 36 tests OK (was 34 original + 2 new), including real Blender 5.3 + Godot 4.7.2.
 
+## Session 9 (2026-12-19): Milestone E — previews and comparisons
+
+- Asset page gains a **Compare** tab: `components/studio/version-compare.tsx` (`VersionCompare`) shows any two processed
+  versions of an asset side by side, each with its GLB viewer, file size and stage/provider line, driven by two version
+  pickers. Fetched on demand (full version records via `/api/assets/<id>/versions/<version>`).
+  - `app/assets/[id]/page.tsx`: `Compare` tab added to the existing Tabs; controlled tab state; version records loaded on
+    first open of the compare tab.
+  - Verified in a real headed browser tab against the dev server at `http://127.0.0.1:4851/assets/oak-crate-compare-9ece3e`
+    (two real exported versions, v0001 crate + v0002 barrel): Compare tab loads, both pickers show v0001/v0002, two side-by-side
+    GLB viewers mount, "against" selector present, no console errors.
+
 ## Blockers / approvals needed
 
 - trellis.cpp weights (≈ 16.5 GB), ComfyUI: owner's approval before download.
+- Milestone E remaining pieces (no downloads needed; pick with the owner): resource scheduling, first-run setup wizard,
+  regression set and benchmarks, CI already done (KNOWN_ISSUES #13).
 - **ACE-Step is NOT installed**: no `ace-step` binary, no pipx venv, no Python package. D3 audio's
   ffmpeg/ffmpeg-audio part and D4 2D (Pillow) are verified end to end with real tools (ffmpeg on PATH,
   Pillow 13.0.0) — `test_d34.py` 5 tests pass. The `audio.generate.music` ACE-Step part still needs the

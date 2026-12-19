@@ -32,6 +32,7 @@ const WORK = [
   { href: "/agents", label: "Agents", icon: Bot },
 ];
 const SETUP = [
+  { href: "/setup", label: "Setup", icon: Wrench },
   { href: "/providers", label: "Providers", icon: Cpu },
   { href: "/connected", label: "Connected apps", icon: Plug },
 ];

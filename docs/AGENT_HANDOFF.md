@@ -104,8 +104,21 @@ The browser test from session 3 wrote only to a scratch library, never to `~/apo
      `_unreal_verdict`, package marked engine-verified; `validate_unreal_import` profile +
      tests added. `unreal-editor` is never started or downloaded (`not-installed` until
      `APOLLO_UNREAL` points at it).
-   - Remaining D tasks need owner approval before any download: D2 (trellis.cpp ≈ 16.5 GB),
-     D7 (ComfyUI), D8 (remote providers).
+   - Milestone E first-run setup wizard — done (session 11, no downloads): `/setup` scans the machine
+  via `/api/setup/scan` (hardware + provider readiness), validates a game-repository root via
+  `/api/setup/validate`, creates the project via `/api/projects`, then reports "Set up complete" and
+  links to the assets library.
+  - `app/api/setup/scan/route.ts`, `app/api/setup/validate/route.ts`: new setup API routes.
+  - `lib/setup.ts`: pure `validateRepoRoot` (exists + is directory, `~` expansion), unit-tested.
+  - `app/setup/page.tsx`: scan → repository → review → done wizard UI.
+  - `components/app-sidebar.tsx`: Setup entry added to the Setup group.
+  - `tests/setup.test.ts`: 6 vitest cases for `validateRepoRoot`.
+  - Verified: `npm run typecheck` pass; `npm run lint` exit 0 (warnings only); `npx vitest run` 27/27;
+    setup page loads and reaches "Set up complete" in a real headed browser tab against
+    `http://127.0.0.1:4851/setup`.
+
+- Remaining D tasks need owner approval before any download: D2 (trellis.cpp ≈ 16.5 GB),
+  D7 (ComfyUI), D8 (remote providers).
 
 ## Session 7 (2026-12-19): Milestone D — remaining providers implemented (no downloads)
 

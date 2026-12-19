@@ -1,8 +1,17 @@
 # Changelog
 
-## Unreleased: Milestone E — previews and comparisons
+## Unreleased: Milestone E — first-run setup wizard
 
 ### Added
+- Setup wizard at `/setup` (first-run): scans the machine via `/api/setup/scan` (hardware + provider readiness),
+  validates a game-repository root via `/api/setup/validate` (must exist and be a directory), creates the project
+  via `/api/projects`, then reports "Set up complete" and links to the assets library.
+  - `app/api/setup/scan/route.ts` and `app/api/setup/validate/route.ts`: new setup API routes.
+  - `lib/setup.ts`: pure `validateRepoRoot` (exists + is directory, `~` expansion), unit-tested in `tests/setup.test.ts`.
+  - `app/setup/page.tsx`: scan → repository → review → done wizard UI.
+  - `components/app-sidebar.tsx`: Setup entry added to the Setup group.
+  - `tests/setup.test.ts`: 6 vitest cases for `validateRepoRoot`.
+
 - Asset page gains a **Compare** tab: `VersionCompare` component (`components/studio/version-compare.tsx`) shows any two processed versions of an asset side by side, each with its GLB viewer, file size and stage/provider line, driven by two version pickers. Tab is fetched on demand (full version records via `/api/assets/<id>/versions/<version>`).
   - `app/assets/[id]/page.tsx`: `Compare` tab wired into the existing Tabs; controlled tab state; version records loaded on first open of the compare tab.
 - Jobs list page (`app/jobs/page.tsx`) now shows each queued heavy job's place in line ("number N in line"), matching the header's running/waiting count. Heavy work still runs one job at a time.

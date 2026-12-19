@@ -28,6 +28,7 @@ registry lists which providers can do it; the user or the pipeline default picks
 | `audio.compile.from-text` | `source` (`.sfx.yaml` / `.song.yaml`), name → `audio` (`audio.wav`/`audio.ogg`), `manifest` (provider `segan`, unverified) |
 | `mesh.inspect` | `mesh` → `report` (`report.json`) |
 | `mesh.process` | `mesh`, budget, target height, join, UVs → `mesh`, `report` |
+| `mesh.rig` | `mesh` → `mesh` (rigged glTF/GLB with a skeleton and skin weights), `report` *(Blender Rigify)* |
 | `engine.import-check.godot` | `mesh` → `report` |
 | `engine.import-check.unreal` | `mesh` → `report` *(designed)* |
 | `image.generate` | prompt, seed, size → `image` *(designed)* |

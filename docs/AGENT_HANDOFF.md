@@ -1,6 +1,6 @@
 # Agent handoff
 
-Last updated: 2026-12-18, end of session 4 (Claude Code).
+Last updated: 2026-12-19, end of session 5 (Claude Code).
 
 ## Current state
 
@@ -100,11 +100,40 @@ The browser test from session 3 wrote only to a scratch library, never to `~/apo
    - Remaining D tasks need owner approval before any download: D2 (trellis.cpp ≈ 16.5 GB),
      D7 (ComfyUI), D8 (remote providers).
 
+## Session 5 (2026-12-19): Milestone D — D1, D9, D5
+
+- **D1 `prop-3d-from-brief` — done:** `mflux-flux2` (image.generate, FLUX.2 Klein 4B, Apache-2.0) +
+  `birefnet` (image.remove-background, BiRefNet, MIT) providers + `prop-3d-from-brief` pipeline; end-to-end
+  verified on scratch library `/tmp/d1-lib` (`d1-crate-from-brief-bf0e1d v0001` → exported, Godot passed,
+  concept 26s, cutout 8.6s, Pixal3D 1030s). MFLUX flagged generative_ai. No new downloads needed (mflux +
+  torch/MPS already in `~/.venv/mlx315/bin`; BiRefNet weights cached at `~/.u2net`).
+  - Files: `backend/tools/core/providers/mflux.py`, `providers/birefnet.py`, `ai_scripts/birefnet_cutout.py`,
+    `tools/lib/ai_defaults.py`, `pipelines.py`, `tests/test_d1.py` (4 tests).
+- **D9 Steam AI-content disclosure — done:** `backend/tools/core/disclosure.py` + `asset disclosure` CLI +
+  `test_disclosure.py` (6 tests). JSON + Markdown report; Pixal3D flagged generative_ai, Blender/Godot/
+  file-import deterministic tools. Verified against the real C6 export.
+- **D5 `character-3d` — done:** import mesh → skin-safe cleanup → Blender Rigify rig → validate → Godot
+  engine check → package. No downloads (Blender 5.3 + built-in Rigify).
+  - `backend/tools/core/blender_scripts/rigify_character.py`; `backend/tools/core/providers/rigify.py`
+    (`blender-rigify`, `mesh.rig` capability, deterministic, not generative_ai);
+    `backend/tools/core/validation.py` (`validate_character_3d`, adds required `skin.present` check);
+    `backend/tools/core/pipelines.py` (`character-3d` pipeline); registered in `default_registry()`.
+    `mesh.rig` capability added to `docs/INTEGRATION_CONTRACT.md`.
+  - Tests: `test_core.py` — `CharacterValidationTest` (rigged passes / unrigged fails) +
+    `RealCharacterRigTest` (real Blender rigify run → `exported`). All 36 tests pass.
+- Verification: `npm run typecheck` pass; `npm run lint` exit 0 (warnings only); `npx vitest run` 21/21;
+  Python unittest 36 tests OK (was 34 original + 2 new), including real Blender 5.3 + Godot 4.7.2.
+
 ## Blockers / approvals needed
 
 - trellis.cpp weights (≈ 16.5 GB), ComfyUI: owner's approval before download.
 - PAGAN/SEGAN install (session 2).
+- **ACE-Step is NOT installed** despite earlier notes: no `ace-step` binary, no pipx venv, no Python
+  package. D3 (audio) and D4 (2D) need downloads + owner approval before any install/run.
 
+- D5 run CLI: `python -m tools asset run <id> --pipeline character-3d --param path=<mesh.glb>
+  [--param target_height_m=1.8 --param max_triangles=5000]`.
+- Plan first: `python -m tools pipeline plan character-3d --param path=<mesh.glb> --json`.
 ## Useful facts
 
 - Reference machine: Apple M1 Pro, 16 GB, macOS 27.3, Python 3.15.3, Node 26.14.

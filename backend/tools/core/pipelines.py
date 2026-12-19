@@ -39,6 +39,22 @@ def _validate_prop(state: RunState, ctx: StageContext) -> StageOutput:
     return StageOutput({"report": out}, kinds={"report": "report.json"}, metadata=data["counts"])
 
 
+def _validate_character(state: RunState, ctx: StageContext) -> StageOutput:
+    processing = None
+    rep = ctx.inputs.get("processing")
+    if rep and rep.exists():
+        processing = read_json(rep)
+    report = validation.validate_character_3d(ctx.inputs["mesh"], ctx.params, processing)
+    out = ctx.work_dir / "validation.json"
+    data = validation.write(report, out)
+    state.record["validation"] = {"profile": data["profile"], "passed": data["passed"], "counts": data["counts"],
+                                  "report": out.relative_to(state.version_dir).as_posix()}
+    if not report.passed:
+        failed = [f"{c.label} ({c.measured} vs {c.expected})" for c in report.checks if c.severity == "error" and c.status == "fail"]
+        raise StageFailed("validation failed: " + "; ".join(failed))
+    return StageOutput({"report": out}, kinds={"report": "report.json"}, metadata=data["counts"])
+
+
 def _godot_verdict(state: RunState, ctx: StageContext) -> StageOutput:
     raw = read_json(ctx.inputs["godot"])
     from tools.core import glb
@@ -294,7 +310,60 @@ PROP_3D_FROM_BRIEF = Pipeline(
     ],
     build=_prop3d_from_brief_stages, main_artifact="process:mesh")
 
-PIPELINES: dict[str, Pipeline] = {p.id: p for p in (PROP_3D, PROP_3D_FROM_BRIEF)}
+def _character_3d_stages(p: dict) -> list[Stage]:
+    """character-3d: import a mesh, process it skin-safe, rig with Blender Rigify, validate,
+    engine-check, package."""
+    height = float(p["target_height_m"]) if p.get("target_height_m") else None
+    budget = int(p.get("max_triangles") or 20000)
+    stages: list[Stage] = [
+        Stage("source", capability="source.import", provider="file-import", title="Import the mesh",
+              params={"path": p.get("path"), "licence": p.get("licence") or "unknown",
+                      "licence_note": p.get("licence_note") or ""}, marks="generated"),
+        Stage("inspect-raw", capability="mesh.inspect", provider="gltf-inspect", title="Measure the raw mesh",
+              inputs={"mesh": "source:source"}, timeout_s=300),
+        Stage("process", capability="mesh.process", provider="blender-process", title="Clean up for a game engine",
+              inputs={"mesh": "source:source"}, marks="processed", timeout_s=1800,
+              params={"max_triangles": budget, "target_height_m": height, "join": False, "make_uvs": True}),
+        Stage("rig", capability="mesh.rig", provider="blender-rigify", title="Rig with Blender Rigify",
+              inputs={"mesh": "process:mesh"}, marks="processed", timeout_s=1800,
+              params={"target_height_m": height, "skin": True}),
+        Stage("validate", builtin=_validate_character, title="Validate (character-3d profile)", marks="validated",
+              inputs={"mesh": "rig:mesh", "processing": "rig:report"},
+              params={"max_triangles": budget, "target_height_m": height, "max_texture_px": int(p.get("max_texture_px") or 2048)}),
+    ]
+    engine = p.get("engine") or "godot"
+    if engine == "godot":
+        stages += [
+            Stage("engine-import", capability="engine.import-check.godot", provider="godot-import",
+                  title="Import into Godot", inputs={"mesh": "rig:mesh"}, optional=True, timeout_s=900),
+        ]
+        stages.append(Stage("engine-check", builtin=_godot_verdict, title="Check the Godot import",
+                            marks="engine-verified", inputs={"godot": "engine-import:report", "mesh": "rig:mesh"},
+                            optional=True))
+    stages.append(Stage("package", builtin=_package, title="Package for the engine", marks="exported",
+                        params={"main": "rig:mesh"}))
+    return stages
+
+
+CHARACTER_3D = Pipeline(
+    id="character-3d", title="3D character", category="character",
+    description="A rigged character for a game engine: import a mesh, clean it up in Blender (skin-safe), "
+                "rig it with Blender Rigify, validate it, check it imports in Godot, and package it.",
+    params=[
+        ParamSpec("path", "GLB file", "file", None, help="A character mesh (GLB/GLTF), one character"),
+        ParamSpec("licence", "File's licence", "choice", "unknown",
+                  ["unknown", "not-applicable", "commercial-clear", "conditional", "non-commercial"],
+                  help="what you know about the file's rights; 'commercial-clear' is recorded as your declaration"),
+        ParamSpec("licence_note", "Licence note", "text", None),
+        ParamSpec("seed", "Seed", "number", 1),
+        ParamSpec("target_height_m", "Height (m)", "number", 1.8, help="scaled to this; leave empty to keep"),
+        ParamSpec("max_triangles", "Triangle budget", "number", 20000),
+        ParamSpec("max_texture_px", "Max texture size (px)", "number", 2048),
+        ParamSpec("engine", "Engine", "choice", "godot", ("godot", "unreal", "generic")),
+    ],
+    build=_character_3d_stages, main_artifact="rig:mesh")
+
+PIPELINES: dict[str, Pipeline] = {p.id: p for p in (PROP_3D, PROP_3D_FROM_BRIEF, CHARACTER_3D)}
 
 
 def get(pipeline_id: str) -> Pipeline:

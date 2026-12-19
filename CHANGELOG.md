@@ -3,6 +3,16 @@
 ## Unreleased: session 6, 2026-12-19
 
 ### Added
+- D5 `character-3d`: import a mesh → skin-safe cleanup → Blender Rigify rig → validate → Godot engine check → package.
+  - `backend/tools/core/blender_scripts/rigify_character.py`: builds a metarig scaled to the mesh, generates a Rigify rig, binds
+    the mesh with automatic weights, exports a rigged GLB (skeleton + skin weights).
+  - `backend/tools/core/providers/rigify.py`: `blender-rigify` provider (`mesh.rig`); deterministic tooling (not generative AI).
+  - `backend/tools/core/validation.py`: `validate_character_3d` profile — like prop-3d plus a required `skin.present` check.
+  - `backend/tools/core/pipelines.py`: `character-3d` pipeline (source → inspect → process → rig → validate → engine-import → engine-check → package).
+  - Provider registered in `default_registry()`; `mesh.rig` capability added to `docs/INTEGRATION_CONTRACT.md`.
+- `backend/tools/tests/test_core.py`: 2 character validation tests (rigged passes / unrigged fails) plus
+  `RealCharacterRigTest` (real Blender rigify run end to end, `character-3d` → `exported`).
+
 - D1 `prop-3d-from-brief`: brief → concept image → background removal → prop-3d mesh → exported.
   - `backend/tools/core/providers/mflux.py`: `mflux-flux2` provider (`image.generate`) runs FLUX.2 Klein 4B
     via MFLUX/MLX; weights cached from black-forest-labs/FLUX.2-klein-4B (Apache-2.0), measured ~10.5 GB

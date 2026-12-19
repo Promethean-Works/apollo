@@ -440,5 +440,67 @@ class InterruptedTest(unittest.TestCase):
         self.assertEqual(summary["latest_version"]["status"], "planned")
 
 
+class CharacterValidationTest(unittest.TestCase):
+    """character-3d profile: rigged meshes pass, unrigged meshes fail."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+
+    def _make_mesh(self, name: str, skinned: bool) -> Path:
+        """A single-triangle mesh; skinned gets one skin + skin attributes."""
+        path = self.tmp / f"{name}.glb"
+        positions = [(-0.5, 0, -0.5), (0.5, 0, -0.5), (0, 1, 0)]
+        indices = [0, 1, 2]
+        attrs = {"POSITION": 0}
+        extra = {}
+        if skinned:
+            extra["skins"] = [{"joints": [0], "skeleton": 0, "name": "skin"}]
+            extra["nodes"] = [{"mesh": 0, "skin": 0, "name": "character"}]
+        make_glb(path, positions, indices, extra_doc=extra)
+        return path
+
+    def test_rigged_character_passes(self):
+        from tools.core import validation
+        path = self._make_mesh("rigged", skinned=True)
+        report = validation.validate_character_3d(path, {"max_triangles": 20000, "max_texture_px": 2048})
+        self.assertTrue(report.passed, report.to_dict())
+        skin = [c for c in report.checks if c.id == "skin.present"][0]
+        self.assertEqual(skin.status, "pass")
+        self.assertEqual(skin.measured, 1)
+
+    def test_unrigged_character_fails(self):
+        from tools.core import validation
+        path = self._make_mesh("unrigged", skinned=False)
+        report = validation.validate_character_3d(path, {"max_triangles": 20000, "max_texture_px": 2048})
+        self.assertFalse(report.passed, report.to_dict())
+        skin = [c for c in report.checks if c.id == "skin.present"][0]
+        self.assertEqual(skin.status, "fail")
+
+
+BLENDER = default_registry().get("blender-procedural").detect().installed
+
+
+@unittest.skipUnless(BLENDER, "Blender not installed")
+class RealCharacterRigTest(unittest.TestCase):
+    """End to end: import a mesh, rig it with Blender Rigify, package it. Takes ~10 s."""
+
+    def test_character_pipeline(self):
+        from tools.core import pipelines
+        lib = Library(Path(tempfile.mkdtemp()))
+        asset = lib.create("Test character", category="character")
+        v = lib.new_version(asset["id"], "character-3d", {"path": "/tmp/char_in.glb", "seed": 3,
+                                                         "target_height_m": "1.8", "max_triangles": "5000",
+                                                         "name": "Test character"})["version"]
+        rec = run(lib, asset["id"], v, pipelines.get("character-3d"), default_registry(), log=lambda m: None)
+        self.assertEqual(rec["status"], "completed", rec.get("error"))
+        self.assertTrue(rec["validation"]["passed"], rec.get("validation"))
+        self.assertEqual(rec["level"], "exported")
+        rig_report = rec["stages"]["rig"]["metadata"]
+        self.assertGreater(rig_report["rig_bones"], 0)
+        pkg = lib.asset_dir(asset["id"]) / "exports" / "godot" / v / "test-character"
+        self.assertTrue((pkg / "test-character.glb").exists())
+        self.assertTrue((pkg / "LICENSES.md").exists())
+
+
 if __name__ == "__main__":
     unittest.main()

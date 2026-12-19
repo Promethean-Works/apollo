@@ -2,6 +2,9 @@
 
 How Apollo talks to a tool, model or service. Code: `backend/tools/core/providers/__init__.py`.
 Status: contract **[in progress]**: types written, not yet exercised end to end.
+The `comfyui` provider implements the SECURITY.md §5 hardening (pinned workflow templates,
+pinned custom nodes only, safetensors/GGUF models only) and is unit-tested
+(`tools.tests.test_comfyui`, 17 tests).
 
 ## 1. Concepts
 

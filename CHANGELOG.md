@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased: session 13, 2026-12-19
+
+### Added
+- ComfyUI security hardening (SECURITY.md §5):
+  - `backend/tools/core/providers/comfyui.py`: `_enforce_hardening()` now actually enforces the
+    policy — loads pinned workflow templates from `backend/tools/core/workflows/`, rejects any
+    node whose `class_type` is not a ComfyUI built-in or a pinned custom node for that workflow,
+    and rejects model inputs that do not end in `.safetensors` or `.gguf` (no pickles).
+  - `run()` substitutes the prompt/seed into the template, POSTs the full workflow to ComfyUI's
+    `/prompt`, polls `/history/<id>` for completion, and downloads the output image.
+  - `backend/tools/core/workflows/default.json`: pinned text→image workflow template.
+  - `backend/tools/tests/test_comfyui.py`: 17 unit tests for hardening, workflow loading,
+    substitution, and detect (all pass with mocked urllib; no ComfyUI server needed).
+
 ## Unreleased: session 12, 2026-12-19
 
 ### Added

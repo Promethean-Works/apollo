@@ -218,9 +218,28 @@ The browser test from session 3 wrote only to a scratch library, never to `~/apo
   - `components/studio/asset-card.tsx`: hover “Delete” button on every asset card (confirmation dialog).
   - Typecheck (`tsc --noEmit`) exit 0; ESLint on all three files: no issues.
 
+## Session 13 (2026-12-19): ComfyUI security hardening
+
+- **ComfyUI hardening** (SECURITY.md §5, KNOWN_ISSUES #14 follow-up): `_enforce_hardening()` was a stub
+  that recorded policy but did not enforce it. It now:
+  - Loads pinned ComfyUI workflow templates from `backend/tools/core/workflows/` (only shipped
+    templates may be used; user-supplied workflows are rejected)
+  - Rejects any node whose `class_type` is not a ComfyUI built-in or a pinned custom node in
+    `ALLOWED_CUSTOM_NODES` for that workflow
+  - Rejects model inputs (ckpt_name, vae_name, control_net_name, …) that do not end in
+    `.safetensors` or `.gguf` (no pickles)
+  - `run()` now substitutes the prompt/seed into the template, POSTs the full workflow to
+    `/prompt`, polls `/history/<id>` for completion, and downloads the output image
+  - New pinned workflow template: `backend/tools/core/workflows/default.json` (text→image)
+- `backend/tools/tests/test_comfyui.py`: 17 unit tests — hardening pass/reject cases, workflow
+  loading/substitution, detect reachable/unreachable. All pass with mocked urllib (no ComfyUI
+  server needed).
+- Verification: Python suite 118 tests, 117 pass (1 pre-existing environmental failure unrelated);
+  typecheck pass; lint 0 errors; vitest 27/27; next build OK.
+
 ## Blockers / approvals needed
 
-- trellis.cpp weights (≈ 16.5 GB), ComfyUI: owner's approval before download.
+- trellis.cpp weights (≈ 16.5 GB): owner's approval before download.
 - Milestone E remaining pieces (no downloads needed; pick with the owner): first-run setup wizard, regression set and benchmarks, CI already done (KNOWN_ISSUES #13). Resource scheduling done (this session).
 - **ACE-Step is NOT installed**: no `ace-step` binary, no pipx venv, no Python package. D3 audio's
   ffmpeg/ffmpeg-audio part and D4 2D (Pillow) are verified end to end with real tools (ffmpeg on PATH,

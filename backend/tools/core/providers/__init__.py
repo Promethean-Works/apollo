@@ -98,6 +98,7 @@ class Provider(abc.ABC):
     licences: list[LicenceRecord]
     remote: bool = False     # True: never used unless the user opts in for this run
     generative_ai: bool = False  # True: the provider's model-generated output counts as AI-generated for Steam disclosure
+    install_hint: str = ""   # how the user (or Apollo) installs it, e.g. "pipx install pagan-gen"
 
     @abc.abstractmethod
     def detect(self) -> ProviderStatus:
@@ -106,6 +107,17 @@ class Provider(abc.ABC):
     @abc.abstractmethod
     def run(self, ctx: StageContext) -> StageOutput:
         """Do one stage. Raise an exception with a readable message on failure."""
+
+    def install(self) -> ProviderStatus:
+        """Install this provider (e.g. pipx/pip). Returns the post-install status; raises on failure.
+
+        The default implementation just reports what is missing; subclasses that can be installed
+        from Apollo override this to actually download and install.
+        """
+        status = self.detect()
+        if status.installed:
+            return status
+        raise NotImplementedError(f"{self.id} cannot be installed from Apollo: {self.install_hint or "see the provider's homepage"}")
 
     def capability(self, cap_id: str) -> Capability | None:
         return next((c for c in self.capabilities if c.id == cap_id), None)

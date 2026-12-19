@@ -76,6 +76,17 @@ class TextArtCompiler(Provider):
                                   message=self.install_hint)
         return ProviderStatus(True, location=exe)
 
+    def install(self, log: Path) -> ProviderStatus:
+        """Install this compiler with pipx (pure-Python CLI). Writes progress to `log`."""
+        if locate.find(self.program, env_var=self.env_var, aliases=self.aliases):
+            return self.detect()
+        import shutil
+        pipx = shutil.which("pipx")
+        if not pipx:
+            raise RuntimeError(f"pipx is not on PATH; install {self.program} yourself: {self.install_hint}")
+        procs.run([pipx, "install", self.program], log, timeout_s=600)
+        return self.detect()
+
     # --- running ---------------------------------------------------------------------------------
 
     def _run(self, ctx: StageContext, exe: str, args: list[str], cwd: Path) -> dict:

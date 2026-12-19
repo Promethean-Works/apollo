@@ -25,6 +25,9 @@ def add_parsers(subparsers) -> None:
     pc = psub.add_parser("check", help="Details for one provider")
     pc.add_argument("id")
     pc.add_argument("--json", action="store_true")
+    pi = psub.add_parser("install", help="Install a provider that is missing (e.g. pipx install)")
+    pi.add_argument("id")
+    pi.add_argument("--json", action="store_true")
 
     pipe = subparsers.add_parser("pipeline", help="Asset pipelines")
     pisub = pipe.add_subparsers(dest="pipeline_cmd", required=True)
@@ -157,6 +160,16 @@ def handle(args: argparse.Namespace) -> int:
         except KeyError as e:
             _print({"ok": False, "error": str(e)}, args.json, f"✗ {e}")
             return 1
+        if args.provider_cmd == "install":
+            import tempfile
+            from pathlib import Path as _P
+            with tempfile.TemporaryDirectory() as td:
+                log = _P(td) / "install.log"
+                status = p.install(log)
+                tail = log.read_text(errors="replace")[-4000:] if log.exists() else ""
+            out = {"ok": status.installed, "installed": status.installed, "provider": p.describe()}
+            _print(out, args.json, (tail or f"{p.id}: {'installed' if status.installed else 'install failed'}") .strip())
+            return 0 if status.installed else 1
         _print(p.describe(), args.json, json.dumps(p.describe(), indent=2))
         return 0
     if args.domain == "pipeline":

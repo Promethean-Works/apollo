@@ -166,6 +166,18 @@ The browser test from session 3 wrote only to a scratch library, never to `~/apo
 - **ACE-Step is NOT installed** despite earlier notes: no `ace-step` binary, no pipx venv, no Python
   package. D3 (audio) and D4 (2D) need downloads + owner approval before any install/run.
 
+## Install from the UI (session 6)
+
+Providers that are missing now show an **Install provider** button on `/providers`. Clicking it starts
+a `python -m tools provider install <id>` job (live log on its job page), implemented as:
+- `Provider.install_hint` + a default `Provider.install()` on the base class that raises
+  `NotImplementedError` unless a subclass overrides it.
+- `TextArtCompiler.install(log)` runs `pipx install <program>` for KILN/PAGAN/SEGAN.
+- CLI: `python -m tools provider install <id> --json`.
+- API: `POST /api/studio/providers/[id]/install` starts the job and returns its id.
+- UI: `app/providers/page.tsx` renders the button only on not-installed cards and refreshes
+  the provider list when done.
+
 - PAGAN real-build test CLI: `python -m unittest tools.tests.test_textart -v` (PaganBuildTest runs
   only if `pagan-gen` is on PATH; SeganBuildTest only if `segan-gen` is).
 - D5 run CLI: `python -m tools asset run <id> --pipeline character-3d --param path=<mesh.glb>

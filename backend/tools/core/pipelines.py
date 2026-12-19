@@ -350,6 +350,8 @@ def _character_3d_stages(p: dict) -> list[Stage]:
         Stage("validate", builtin=_validate_character, title="Validate (character-3d profile)", marks="validated",
               inputs={"mesh": "rig:mesh", "processing": "rig:report"},
               params={"max_triangles": budget, "target_height_m": height, "max_texture_px": int(p.get("max_texture_px") or 2048)}),
+        Stage("preview", capability="render.preview.png", provider="blender-thumbnail", title="Preview thumbnail",
+              inputs={"mesh": "rig:mesh"}, params={"size": 512}, timeout_s=600, optional=True),
     ]
     engine = p.get("engine") or "godot"
     if engine == "godot":

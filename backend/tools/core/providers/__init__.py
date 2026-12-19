@@ -108,11 +108,13 @@ class Provider(abc.ABC):
     def run(self, ctx: StageContext) -> StageOutput:
         """Do one stage. Raise an exception with a readable message on failure."""
 
-    def install(self) -> ProviderStatus:
+    def install(self, log: Path | None = None) -> ProviderStatus:
         """Install this provider (e.g. pipx/pip). Returns the post-install status; raises on failure.
 
-        The default implementation just reports what is missing; subclasses that can be installed
-        from Apollo override this to actually download and install.
+        `log` (when given) receives progress output. The default implementation just reports what
+        is missing; subclasses that can be installed from Apollo override this to actually download
+        and install. Apollo never downloads model weights — the user installs them externally per
+        `install_hint`.
         """
         status = self.detect()
         if status.installed:

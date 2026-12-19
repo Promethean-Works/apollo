@@ -119,6 +119,15 @@ def mflux_bin(binary: str = "mflux-generate-flux2") -> str:
     return _mlx_bin(binary)
 
 
+def mlx_venv_python() -> str:
+    """The MLX venv python (torch/transformers/timm/kornia live here)."""
+    exe = shutil.which("mlx-python")
+    if exe:
+        return exe
+    candidate = Path.home() / ".venv" / "mlx315" / "bin" / "python"
+    return str(candidate) if candidate.exists() else "python"
+
+
 def pixal3d_models_dir() -> Path:
     """Pixal3D single-view weight set, at AssetFurnace's default vendor location."""
     return assetfurnace_dir() / "vendor" / "pixal3d-cpp" / "models" / "pixal3d-sv"

@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased: session 6, 2026-12-19
+
+### Added
+- D1 `prop-3d-from-brief`: brief → concept image → background removal → prop-3d mesh → exported.
+  - `backend/tools/core/providers/mflux.py`: `mflux-flux2` provider (`image.generate`) runs FLUX.2 Klein 4B
+    via MFLUX/MLX; weights cached from black-forest-labs/FLUX.2-klein-4B (Apache-2.0), measured ~10.5 GB
+    peak MLX memory, ~23 s for 512×512 on M1 Pro 16 GB.
+  - `backend/tools/core/providers/birefnet.py`: `birefnet` provider (`image.remove-background`) runs
+    BiRefNet (MIT) on torch/MPS in `~/.venv/mlx315/bin/python`; removes the background to an RGBA cutout,
+    ~5 s per 1024×1024 image.
+  - `backend/tools/core/ai_scripts/birefnet_cutout.py`: BiRefNet inference script.
+  - `backend/tools/lib/ai_defaults.py`: `mlx_venv_python()` helper.
+  - `backend/tools/core/pipelines.py`: `prop-3d-from-brief` pipeline (stages concept → cutout → source
+    → inspect → process → validate → preview → engine-import → engine-check → package); refactored the
+    shared prop-3d tail out of `_prop3d_stages`.
+  - Providers registered in `default_registry()`; MFLUX flagged generative_ai for Steam disclosure.
+- `backend/tools/tests/test_d1.py`: 4 real-run unit tests against cached weights (MFLUX generate,
+  BiRefNet remove-background, plus detect checks).
+
 ## Unreleased: session 5, 2026-12-18
 
 ### Added

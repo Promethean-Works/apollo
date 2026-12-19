@@ -161,6 +161,89 @@ def _prop3d_stages(p: dict) -> list[Stage]:
     return stages
 
 
+def _prop3d_tail_stages(p: dict, mesh_name: str = "mesh", start_from: str = "source") -> list[Stage]:
+    """The shared prop-3d tail: inspect, process, validate, preview, engine check, package."""
+    height = float(p["target_height_m"]) if p.get("target_height_m") else None
+    budget = int(p.get("max_triangles") or 20000)
+    stages: list[Stage] = []
+    stages += [
+        Stage("inspect-raw", capability="mesh.inspect", provider="gltf-inspect", title="Measure the raw mesh",
+              inputs={"mesh": f"{start_from}:{mesh_name}"}, timeout_s=300),
+        Stage("process", capability="mesh.process", provider="blender-process", title="Clean up for a game engine",
+              inputs={"mesh": f"{start_from}:{mesh_name}"}, marks="processed", timeout_s=1800,
+              params={"max_triangles": budget, "target_height_m": height, "join": True, "make_uvs": True}),
+        Stage("validate", builtin=_validate_prop, title="Validate (prop-3d profile)", marks="validated",
+              inputs={"mesh": "process:mesh", "processing": "process:report"},
+              params={"max_triangles": budget, "target_height_m": height, "max_texture_px": int(p.get("max_texture_px") or 2048)}),
+        Stage("preview", capability="render.preview.png", provider="blender-thumbnail", title="Preview thumbnail",
+              inputs={"mesh": "process:mesh"}, params={"size": 512}, timeout_s=600, optional=True),
+    ]
+    engine = p.get("engine") or "godot"
+    if engine == "godot":
+        stages += [
+            Stage("engine-import", capability="engine.import-check.godot", provider="godot-import",
+                  title="Import into Godot", inputs={"mesh": "process:mesh"}, optional=True, timeout_s=900),
+        ]
+        stages.append(Stage("engine-check", builtin=_godot_verdict, title="Check the Godot import", marks="engine-verified",
+                            inputs={"godot": "engine-import:report", "mesh": "process:mesh"}, optional=True))
+    stages.append(Stage("package", builtin=_package, title="Package for the engine", marks="exported",
+                        params={"main": "process:mesh"}))
+    return stages
+
+
+def _prop3d_stages(p: dict) -> list[Stage]:
+    source = p.get("source") or "procedural"
+    if source not in SOURCES:
+        raise ValueError(f"source must be one of {', '.join(SOURCES)}")
+    cap, provider = SOURCES[source]
+    height = float(p["target_height_m"]) if p.get("target_height_m") else None
+    budget = int(p.get("max_triangles") or 20000)
+    name = slug(p.get("name") or "prop").replace("-", "_")
+    src_params: dict = {"seed": int(p.get("seed") or 1)}
+    src_inputs: dict = {}
+    stages: list[Stage] = []
+    if source == "procedural":
+        src_params.update(recipe=p.get("recipe") or "crate", height_m=height or 1.0, name=name)
+    elif source == "kiln":
+        src_params.update(name=name, template=p.get("template") or "bean", style=p.get("style") or None)
+        if p.get("kiln_source"):
+            src_params["source"] = p["kiln_source"]
+    elif source == "image":
+        stages.append(Stage("reference", capability="source.import", provider="file-import", title="Reference picture",
+                            params={"path": p.get("image"), "licence": p.get("image_licence") or "unknown",
+                                    "licence_note": p.get("image_licence_note") or ""}))
+        src_inputs = {"image": "reference:source"}
+    elif source == "import":
+        src_params = {"path": p.get("path"), "licence": p.get("licence") or "unknown", "licence_note": p.get("licence_note") or ""}
+    mesh_name = "source" if source == "import" else "mesh"
+    stages += [
+        Stage("source", capability=cap, provider=provider, title="Make the mesh", params=src_params,
+              inputs=src_inputs, marks="generated"),
+    ]
+    stages += _prop3d_tail_stages(p, mesh_name=mesh_name)
+    return stages
+
+
+def _prop3d_from_brief_stages(p: dict) -> list[Stage]:
+    """brief -> concept image (mflux FLUX.2 Klein) -> cutout (BiRefNet) -> prop-3d tail."""
+    name = slug(p.get("name") or "prop").replace("-", "_")
+    seed = int(p.get("seed") or 1)
+    width = int(p.get("image_width") or 512)
+    height = int(p.get("image_height") or 512)
+    steps = int(p.get("image_steps") or 4)
+    stages: list[Stage] = [
+        Stage("concept", capability="image.generate", provider="mflux-flux2", title="Concept image from brief",
+              params={"prompt": p.get("brief") or name, "seed": seed, "width": width, "height": height, "steps": steps},
+              marks="generated"),
+        Stage("cutout", capability="image.remove-background", provider="birefnet", title="Remove the background",
+              inputs={"image": "concept:image"}, marks="generated"),
+        Stage("source", capability="mesh.generate.from-image", provider="assetfurnace-pixal3d",
+              title="Make the mesh from the cutout", inputs={"image": "cutout:image"}, marks="generated"),
+    ]
+    stages += _prop3d_tail_stages(p, mesh_name="mesh")
+    return stages
+
+
 PROP_3D = Pipeline(
     id="prop-3d", title="3D prop", category="prop",
     description="A static prop for a game engine: make or bring a mesh, clean it up in Blender, validate it, "
@@ -192,7 +275,26 @@ PROP_3D = Pipeline(
     ],
     build=_prop3d_stages, main_artifact="process:mesh")
 
-PIPELINES: dict[str, Pipeline] = {p.id: p for p in (PROP_3D,)}
+PROP_3D_FROM_BRIEF = Pipeline(
+    id="prop-3d-from-brief", title="3D prop from brief", category="prop",
+    description="A prop from nothing but a brief: generate a concept image with MFLUX FLUX.2 Klein, "
+                "remove the background with BiRefNet, then build and package it through prop-3d.",
+    params=[
+        ParamSpec("brief", "Brief", "text", "", help="What the prop looks like"),
+        ParamSpec("seed", "Seed", "number", 1),
+        ParamSpec("image_width", "Concept width (px)", "number", 512),
+        ParamSpec("image_height", "Concept height (px)", "number", 512),
+        ParamSpec("image_steps", "Concept steps", "number", 4),
+        ParamSpec("image_licence", "Concept image's licence", "choice", "commercial-clear",
+                  ["unknown", "not-applicable", "commercial-clear", "conditional", "non-commercial"]),
+        ParamSpec("target_height_m", "Height (m)", "number", 1.0, help="scaled to this; leave empty to keep"),
+        ParamSpec("max_triangles", "Triangle budget", "number", 20000),
+        ParamSpec("max_texture_px", "Max texture size (px)", "number", 2048),
+        ParamSpec("engine", "Engine", "choice", "godot", ("godot", "unreal", "generic")),
+    ],
+    build=_prop3d_from_brief_stages, main_artifact="process:mesh")
+
+PIPELINES: dict[str, Pipeline] = {p.id: p for p in (PROP_3D, PROP_3D_FROM_BRIEF)}
 
 
 def get(pipeline_id: str) -> Pipeline:

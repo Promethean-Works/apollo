@@ -196,12 +196,15 @@ def default_registry() -> Registry:
     from tools.core.providers.importer import FileImport
     from tools.core.providers.inspect import GltfInspector
     from tools.core.providers.textart import Kiln3D, Pagan, Segan
+    from tools.core.providers.mflux import MfluxFlux2
+    from tools.core.providers.birefnet import BirefNet
     from tools.core.plugins import load_plugins
 
     reg = Registry()
     providers = [FileImport(), BlenderProcedural(), Pixal3D(), BlenderThumbnail(), BlenderProcessor(),
-                 GltfInspector(), GodotImport(), Kiln3D(), Pagan(), Segan()]
+                 GltfInspector(), GodotImport(), Kiln3D(), Pagan(), Segan(), MfluxFlux2(), BirefNet()]
     providers[2].generative_ai = True  # Pixal3D generates output from a model
+    providers[-2].generative_ai = True  # MFLUX FLUX.2 generates output from a model
     for p in providers:
         reg.register(p)
     load_plugins(reg)

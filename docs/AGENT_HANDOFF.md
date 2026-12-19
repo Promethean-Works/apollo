@@ -91,12 +91,18 @@ The browser test from session 3 wrote only to a scratch library, never to `~/apo
      `asset disclosure` CLI command + `test_disclosure.py` (6 tests). JSON + Markdown report;
      Pixal3D flagged generative_ai, Blender/Godot/file-import listed as deterministic tools.
      Verified against the real C6 export (`/tmp/apollo-c6-lib/lantern-prop-076553 v0001`).
-   - Remaining D tasks need owner approval before any download: D1 (FLUX.2 klein, BiRefNet,
-     mflux, stable-diffusion.cpp), D2 (trellis.cpp ≈ 16.5 GB), D7 (ComfyUI), D8 (remote providers).
+   - D1 `prop-3d-from-brief` — done: `mflux-flux2` (image.generate, FLUX.2 Klein 4B, Apache-2.0),
+     `birefnet` (image.remove-background, BiRefNet, MIT) providers + `prop-3d-from-brief` pipeline;
+     end-to-end verified on scratch library `/tmp/d1-lib` (`d1-crate-from-brief-bf0e1d v0001`
+     → exported, Godot passed, concept 26s, cutout 8.6s, Pixal3D 1030s). MFLUX flagged generative_ai.
+     mflux + torch/MPS were already present in `~/.venv/mlx315/bin`; BiRefNet weights cached at
+     `~/.u2net` — no new downloads needed.
+   - Remaining D tasks need owner approval before any download: D2 (trellis.cpp ≈ 16.5 GB),
+     D7 (ComfyUI), D8 (remote providers).
 
 ## Blockers / approvals needed
 
-- trellis.cpp weights (≈ 16.5 GB), BiRefNet, stable-diffusion.cpp, ComfyUI: owner's approval before download.
+- trellis.cpp weights (≈ 16.5 GB), ComfyUI: owner's approval before download.
 - PAGAN/SEGAN install (session 2).
 
 ## Useful facts
@@ -113,3 +119,6 @@ The browser test from session 3 wrote only to a scratch library, never to `~/apo
 - Browser verification (see `docs/DEVELOPMENT.md` §6b): `await browser.open({name, url: "http://127.0.0.1:4851/<page>", headed: true, viewport: {width:1280, height:800}})`, then `tab.waitForUrl`, `tab.waitForText`, `tab.screenshot({fullPage:true})`, `read(shot + "?q=<question>")`, `tab.close`. Dev server runs on `PORT` (default 4851); a stale `next dev` may be on another port — check `.next/dev/logs/next-development.log` or `curl`.
 - Disclosure report CLI: `python -m tools asset disclosure <id> [--version v0001] --to <dir>
   [--format both|json|md] [--json]`; wraps a single-asset report into library shape for Markdown.
+- D1 run CLI: `python -m tools asset run <id> --pipeline prop-3d-from-brief --param brief="..." 
+  [--param seed=1 --param image_width=512 --param image_height=512 --param image_steps=4]`.
+  Plan first: `python -m tools pipeline plan prop-3d-from-brief --param brief="..." --json`.

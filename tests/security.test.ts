@@ -1,0 +1,66 @@
+import { describe, expect, it, beforeEach, afterEach, vi } from "vitest";
+
+vi.mock("server-only", () => ({}));
+
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { resolveReadable } from "@/lib/server/paths";
+
+const origRoot = process.env.STUDIO_REPO_ROOT;
+let tmpRoot: string;
+
+beforeEach(() => {
+  tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "apollo-sec-XXXXXX"));
+  process.env.STUDIO_REPO_ROOT = tmpRoot;
+});
+
+afterEach(() => {
+  fs.rmSync(tmpRoot, { recursive: true, force: true });
+  process.env.STUDIO_REPO_ROOT = origRoot ?? "";
+});
+
+describe("resolveReadable (path confinement)", () => {
+  it("rejects null, empty and NUL", () => {
+    expect(resolveReadable("default", "")).toBeNull();
+    expect(resolveReadable("default", "\0")).toBeNull();
+  });
+
+  it("rejects path traversal with ..", () => {
+    expect(resolveReadable("default", "../..")).toBeNull();
+    expect(resolveReadable("default", "docs/../../etc/passwd")).toBeNull();
+    expect(resolveReadable("default", "..%2f..%2fetc")).toBeNull();
+  });
+
+  it("rejects absolute paths", () => {
+    expect(resolveReadable("default", "/etc/passwd")).toBeNull();
+    expect(resolveReadable("default", "/tmp/x")).toBeNull();
+  });
+
+  it("allows files under docs", () => {
+    expect(resolveReadable("default", "docs/ARCHITECTURE.md")).toContain("docs/ARCHITECTURE.md");
+  });
+
+  it("allows files under tools/manifests", () => {
+    expect(resolveReadable("default", "tools/manifests/x.json")).toContain("tools/manifests/x.json");
+  });
+
+  it("allows files under unreal/game/Saved/Screenshots", () => {
+    expect(resolveReadable("default", "unreal/game/Saved/Screenshots/a.png")).toContain("Screenshots");
+  });
+
+  it("allows source-assets (absolute root outside repo)", () => {
+    const out = resolveReadable("default", "source-assets/library/x.glb");
+    expect(out).toContain("source-assets/library/x.glb");
+    expect(out).not.toBeNull();
+  });
+
+  it("rejects source-assets path traversal", () => {
+    expect(resolveReadable("default", "source-assets/../../etc/passwd")).toBeNull();
+  });
+
+  it("rejects files outside every allowed root", () => {
+    expect(resolveReadable("default", "secret.txt")).toBeNull();
+    expect(resolveReadable("default", "node_modules/x.js")).toBeNull();
+  });
+});

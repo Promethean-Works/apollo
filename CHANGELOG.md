@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased: session 14, 2026-12-20
+
+### Added
+- Contract and security tests:
+  - `backend/tools/tests/test_provider_contract.py`: 15 provider contract tests (kebab-case unique
+    ids, valid kinds, capability fields, licence records, `detect()` < 2 s and deterministic,
+    `assess()` consistent with install state).
+  - `backend/tools/tests/test_pipeline.py`: 21 pipeline engine tests (DAG validation, plan()
+    provider resolution and assessment, optional-skip, `--allow-remote`, run execution, output
+    checksums and parent links, resume-skip, retries vs idempotent=false, builtin stages, levels).
+  - `backend/tools/tests/test_assets.py`: 7 provenance tests (checksums re-verifiable, parent links,
+    licence worst-of combination, unknown stays unknown, version parent links on revise).
+  - `backend/tools/tests/test_security.py`: 5 plugin-loading tests (`APOLLO_PLUGINS` only loads
+    listed `module:Class` plugins; broken/malformed plugins skipped without crashing).
+  - `tests/security.test.ts`: 9 vitest cases for `resolveReadable` path confinement (rejects NUL/
+    empty, `..` traversal, absolute paths; allows docs, tools/manifests, unreal screenshots,
+    source-assets; rejects files outside allowed roots).
+
 ## Unreleased: session 13, 2026-12-19
 
 ### Added

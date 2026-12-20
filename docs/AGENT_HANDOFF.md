@@ -237,6 +237,30 @@ The browser test from session 3 wrote only to a scratch library, never to `~/apo
 - Verification: Python suite 118 tests, 117 pass (1 pre-existing environmental failure unrelated);
   typecheck pass; lint 0 errors; vitest 27/27; next build OK.
 
+## Session 14 (2026-12-20): contract and security tests
+
+- **Provider contract tests** (`backend/tools/tests/test_provider_contract.py`, 15 tests): every
+  registered provider has a kebab-case unique id, valid kind, non-empty name/homepage, valid
+  capability fields, valid licence records (commercial-clear needs source_url + verified_on),
+  `detect()` < 2 s and deterministic, and `assess()` never reports SUITABLE for a provider that is
+  not installed (remote providers are EXTERNAL).
+- **Pipeline engine tests** (`backend/tools/tests/test_pipeline.py`, 21 tests): DAG validation
+  (duplicate ids, missing capability/builtin, forward input refs), `plan()` provider resolution,
+  assessment recording, optional not-installed skip, `--allow-remote` for remote providers,
+  `run()` stage execution, output checksums + parent links, completed-stage skip on resume,
+  optional failure continues / non-optional failure fails, not-installed fails, builtin stages,
+  level progression, retries vs idempotent=false.
+- **Provenance tests** (`backend/tools/tests/test_assets.py`, 7 tests): artifact checksums recorded
+  and re-verifiable, parent links across stages, licence combination worst-of, unknown stays
+  unknown, version parent links on revise.
+- **Security tests**: `backend/tools/tests/test_security.py` (5 tests — `APOLLO_PLUGINS` only loads
+  listed `module:Class` plugins, broken/malformed plugins skipped without crashing) and
+  `tests/security.test.ts` (9 vitest cases — `resolveReadable` rejects NUL/empty, `..` traversal,
+  absolute paths; allows docs, tools/manifests, unreal screenshots, source-assets; rejects files
+  outside allowed roots).
+- Verification: Python suite 166 tests, 165 pass (1 pre-existing environmental failure unrelated);
+  typecheck pass; lint 0 errors; vitest 36/36; next build OK.
+
 ## Blockers / approvals needed
 
 - trellis.cpp weights (≈ 16.5 GB): owner's approval before download.

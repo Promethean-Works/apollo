@@ -54,6 +54,10 @@ describe("resolveReadable (path confinement)", () => {
     expect(out).toContain("source-assets/library/x.glb");
     expect(out).not.toBeNull();
   });
+  it("allows reading the bare source-assets root folder", () => {
+    const out = resolveReadable("default", "source-assets");
+    expect(out).toBe(path.resolve(os.homedir(), "apollo", "source-assets"));
+  });
 
   it("rejects source-assets path traversal", () => {
     expect(resolveReadable("default", "source-assets/../../etc/passwd")).toBeNull();

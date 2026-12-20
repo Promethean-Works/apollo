@@ -152,6 +152,18 @@ class Library:
         shutil.rmtree(d)
         return d
 
+    def pending_approvals(self, asset_id: str, version: str | None = None) -> list[dict]:
+        """The approval gates still awaiting a decision for a version (default: latest)."""
+        asset = self.get(asset_id)
+        if version is None:
+            version = asset.get("latest")
+        if not version:
+            return []
+        record = self.get_version(asset_id, version)
+        from tools.core.approvals import pending_approvals
+
+        return pending_approvals(record)
+
     def summary(self, asset_id: str) -> dict:
         """The asset with its latest version's status, level and main artifact."""
         asset = self.get(asset_id)

@@ -20,6 +20,27 @@
     time; compare-group row when part of a side-by-side comparison).
   - `components/agent-composer.tsx`: accepts a `className` prop so the list page can hide it.
 
+### Added — approval gates & multi-engine pipeline
+- `backend/tools/core/engines.py`: `Engine` dataclass (Godot / Unreal / generic), lazy registry `get()`,
+  and `engine_tail_stages()` building import check → verdict → package for any registered engine.
+- `backend/tools/core/approvals.py`: approval gate state machine (`pending` / `approved` / `rejected`),
+  `set_approval`, `approval_state`, `pending_approvals`; decisions recorded under `approvals` in
+  `version.json`.
+- `backend/tools/core/pipeline.py`: stages pause at unapproved approval gates with status
+  `awaiting-approval` (exit 0, not a failure); `asset resume` continues once every pending gate is
+  decided; `plan()` reports each gate's state to callers.
+- `backend/tools/core/pipelines.py`: `prop-3d` and `character-3d` use `engines.engine_tail_stages`;
+  `validate` has `approval="after"`, `package` has `approval="before"`; from-brief `source` has
+  `approval="after"`.
+- `backend/tools/core/cli.py`: `asset approve <id> <version> <stage> --approve|--reject [--note] [--json]`
+  and `asset approvals [--asset <id>|--all] [--version] [--json]`; awaiting-approval counts as completed.
+- `backend/tools/core/assets.py`: `Library.pending_approvals()`.
+- Frontend: `lib/studio-types.ts` gains `Approval` type plus `approval`/`approval_state` on
+  `StageState`/`PlanRow` and `awaiting-approval`/`rejected` on `VersionStatus`; new API routes
+  `POST /api/assets/[id]/approve` and `GET /api/approvals`; new `Approvals` page
+  (`app/approvals/`), `ApprovalRow` component (`components/studio/approvals.tsx`), approval chips and
+  decide buttons wired into the asset page stage timeline, and an "Approvals" entry in the sidebar.
+
 ## Unreleased: session 14, 2026-12-20
 
 ### Added

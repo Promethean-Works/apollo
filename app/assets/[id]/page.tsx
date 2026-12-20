@@ -9,17 +9,21 @@ import { JobView } from "@/components/job-view";
 import { LibraryFileDialog, LibraryFileList } from "@/components/studio/library-file";
 import { ModelView } from "@/components/studio/model-view";
 import { VersionCompare } from "@/components/studio/version-compare";
+import { ApprovalRow } from "@/components/studio/approvals";
 import { PageHeader } from "@/components/page-header";
 import { LevelBadge, LicenceBadge, RunStatus } from "@/components/studio/badges";
 import { LicencePanel, StageTimeline, ValidationTable } from "@/components/studio/panels";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { usePoll } from "@/hooks/use-poll";
 import { useProjectUrl } from "@/hooks/use-project-url";
 import { formatBytes } from "@/lib/files";
-import { libraryUrl, type AssetDetail, type ValidationReport, type VersionRecord } from "@/lib/studio-types";
+import { libraryUrl, type Approval, type AssetDetail, type ValidationReport, type VersionRecord } from "@/lib/studio-types";
 import { cn } from "@/lib/utils";
 
 export default function AssetPage() {
@@ -29,7 +33,7 @@ export default function AssetPage() {
   const jobId = search.get("job");
   const { data: asset, error } = usePoll<AssetDetail>(url(`/api/assets/${id}`), 4000);
   const [picked, setPicked] = useState<string | null>(search.get("v"));
-  const version = picked ?? asset?.latest ?? null;
+  const version: string = picked ?? asset?.latest ?? "";
   const running = asset?.versions_detail.some((v) => v.status === "running");
   const { data: rec } = usePoll<VersionRecord>(version ? url(`/api/assets/${id}/versions/${version}`) : null, running ? 2000 : 10000);
   const [tab, setTab] = useState("overview");
@@ -55,6 +59,8 @@ export default function AssetPage() {
   const [exporting, setExporting] = useState(false);
   const router = useRouter();
   const [deleting, setDeleting] = useState(false);
+  const [decideDialog, setDecideDialog] = useState<{ stage: string; when: string } | null>(null);
+  const [decideNote, setDecideNote] = useState("");
 
   if (error) return <><PageHeader title="Asset" /><p className="p-4 text-sm text-red-300">{error}</p></>;
   if (!asset) return <PageHeader title="Asset" description="Loading…" />;
@@ -66,6 +72,20 @@ export default function AssetPage() {
   const shown = rec?.interrupted ? "interrupted" : rec?.status;
   const canResume = rec && (shown === "failed" || shown === "cancelled" || shown === "interrupted")
     && !rec.error?.startsWith("plan:");
+  const pendingApprovals: Approval[] = rec?.approvals.filter((a) => a.state === "pending") ?? [];
+
+  async function decideStage(stageId: string, approve: boolean) {
+    const res = await fetch(url(`/api/assets/${id}/approve`), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ version, stage: stageId, approve, reject: !approve, note: decideNote || undefined }),
+    });
+    const body = await res.json();
+    if (!res.ok) return toast.error(body.error || "Could not record the decision");
+    toast.success(`Stage ${stageId} ${approve ? "approved" : "rejected"}`);
+    setDecideDialog(null);
+    setDecideNote("");
+  }
 
   async function resume() {
     const res = await fetch(url(`/api/assets/${id}/resume`), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ version }) });
@@ -170,10 +190,34 @@ export default function AssetPage() {
                   <Card>
                     <CardHeader><CardTitle className="text-sm">Stages</CardTitle></CardHeader>
                     <CardContent>
-                      <StageTimeline plan={rec.plan} stages={rec.stages} onOpenLog={(s) => rec.stages[s]?.log && open(rec.stages[s].log!)} />
+                      <StageTimeline
+                        plan={rec.plan}
+                        stages={rec.stages}
+                        approvals={rec.approvals}
+                        onOpenLog={(s) => rec.stages[s]?.log && open(rec.stages[s].log!)}
+                        onDecide={(stageId) => {
+                          const gate = rec.approvals.find((a) => a.stage_id === stageId);
+                          setDecideDialog(gate ? { stage: stageId, when: gate.when } : { stage: stageId, when: "before" });
+                        }}
+                      />
                       {rec.plan.length === 0 && <p className="text-sm text-muted-foreground">Waiting for the job to start…</p>}
                     </CardContent>
                   </Card>
+                  {pendingApprovals.length > 0 && (
+                    <Card>
+                      <CardHeader>
+                        <CardTitle className="text-sm">Waiting on your decision</CardTitle>
+                        <CardDescription>
+                          Approve or reject the gate before the pipeline can continue to the next stage.
+                        </CardDescription>
+                      </CardHeader>
+                      <CardContent className="grid gap-2">
+                        {pendingApprovals.map((a) => (
+                          <ApprovalRow key={`${a.stage_id}-${a.when}`} approval={a} assetId={id} version={version} />
+                        ))}
+                      </CardContent>
+                    </Card>
+                  )}
                   {jobId && <JobView id={jobId} compact />}
                 </div>
               </TabsContent>
@@ -262,6 +306,29 @@ export default function AssetPage() {
         )}
       </div>
       <LibraryFileDialog file={opened} onClose={() => setOpened(null)} />
+      {decideDialog && (
+        <Dialog open={!!decideDialog} onOpenChange={(open) => !open && setDecideDialog(null)}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Decide on {decideDialog.stage}</DialogTitle>
+              <DialogDescription>
+                {`${decideDialog.stage} · ${decideDialog.when} gate on ${version}`}
+              </DialogDescription>
+            </DialogHeader>
+            <div className="grid gap-3 py-2">
+              <Label htmlFor="approve-note">Note (optional)</Label>
+              <Textarea id="approve-note" value={decideNote} onChange={(e) => setDecideNote(e.target.value)} rows={2} />
+            </div>
+            <DialogFooter>
+              <Button onClick={() => setDecideDialog(null)}>Cancel</Button>
+              <Button onClick={() => decideStage(decideDialog.stage, true)}>Approve</Button>
+              <Button variant="destructive" onClick={() => decideStage(decideDialog.stage, false)}>
+                Reject
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
     </>
   );
 }

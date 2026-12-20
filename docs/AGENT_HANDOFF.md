@@ -1,8 +1,40 @@
 # Agent handoff
 
-Last updated: 2026-12-20, end of session 17 (Claude Code).
+Last updated: 2026-12-20, end of session 18 (Claude Code).
 
 ## Current state
+
+## Session 18 (2026-12-20): Approval gates & multi-engine pipeline
+
+- **Backend:** `backend/tools/core/engines.py` (`Engine` dataclass, lazy registry `get()`,
+  `engine_tail_stages()` building import check → verdict → package) and
+  `backend/tools/core/approvals.py` (gate state machine `pending / approved / rejected`,
+  `set_approval`/`approval_state`/`pending_approvals`). `pipeline.py` `run()` pauses at unapproved
+  gates with status `awaiting-approval` (exit 0, not a failure); `asset resume` continues once every
+  pending gate is decided; `plan()` reports each gate's state. `pipelines.py` reworks `prop-3d` and
+  `character-3d` to use `engines.engine_tail_stages`; `validate` has `approval="after"`, `package`
+  has `approval="before"`; from-brief `source` has `approval="after"`.
+- **CLI:** `asset approve <id> <version> <stage> --approve|--reject [--note] [--json]` and
+  `asset approvals [--asset <id>|--all] [--version] [--json]`; awaiting-approval counts as completed
+  (exit 0).
+- **Frontend:** `lib/studio-types.ts` gains `Approval` plus `approval`/`approval_state` on
+  `StageState`/`PlanRow` and `awaiting-approval`/`rejected` on `VersionStatus`; new API routes
+  `POST /api/assets/[id]/approve` and `GET /api/approvals`; new `Approvals` page (`app/approvals/`),
+  `ApprovalRow` component (`components/studio/approvals.tsx`), approval chips + decide buttons wired
+  into the asset page stage timeline, and an "Approvals" entry (with pending count badge) in the
+  sidebar.
+- **Verification:** Python `test_core` + `test_regression` 51/52 OK (single failure is pre-existing
+  environmental `RealCharacterRigTest` needs `/tmp/char_in.glb`); `tsc --noEmit` exit 0; ESLint 0
+  errors on touched files; `npx vitest run` 37/37.
+
+## Next steps
+
+1. Build approvals dashboard UI (`app/approvals/page.tsx`) — done this session.
+2. Approval row component (`components/studio/approvals.tsx`) — done this session.
+3. Wire approval chips/buttons into `app/assets/[id]/page.tsx` stage timeline — done this session.
+4. Run `npm run typecheck && npm run lint && npx vitest run && npx next build` for frontend — pass.
+5. Update `docs/PIPELINES.md`, `docs/ARCHITECTURE.md`, `docs/AGENT_HANDOFF.md`, `CHANGELOG.md` — done this session.
+6. Commit everything on `feat/contract-tests`.
 
 - **Milestone A: done.** Docs, research, ADRs 0001–0006.
 - **Milestones B and C (the `prop-3d` vertical slice): built and verified on macOS arm64.** The owner asked

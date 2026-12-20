@@ -90,6 +90,19 @@ def add_parsers(subparsers) -> None:
     ad.add_argument("id")
     ad.add_argument("--yes", action="store_true", help="Do not confirm; delete immediately")
     ad.add_argument("--json", action="store_true", help="Print the result as JSON")
+    aap = asub.add_parser("approve", help="Approve or reject an approval gate on a version")
+    aap.add_argument("id")
+    aap.add_argument("version")
+    aap.add_argument("stage", help="The stage id whose gate to decide")
+    aap.add_argument("--approve", action="store_true", help="Approve the gate")
+    aap.add_argument("--reject", action="store_true", help="Reject the gate")
+    aap.add_argument("--note", default="", help="Note recorded with the decision")
+    aap.add_argument("--json", action="store_true", help="Print the result as JSON")
+    aal = asub.add_parser("approvals", help="List a version's pending approval gates")
+    aal.add_argument("--asset", help="Asset id (required unless --all)")
+    aal.add_argument("--version", help="Default: latest version")
+    aal.add_argument("--all", action="store_true", help="Pending approvals across every asset in the library")
+    aal.add_argument("--json", action="store_true", help="Print the result as JSON")
 
 
 def _disclosure(args, lib) -> int:
@@ -211,6 +224,7 @@ def handle(args: argparse.Namespace) -> int:
         return _upgrade(args)
 
     from tools.core import pipelines
+    from tools.core.approvals import APPROVED, PENDING, REJECTED, pending_approvals, set_approval
     from tools.core.assets import AssetNotFound, Library
     from tools.core.pipeline import run as run_pipeline
     from tools.core.procs import CancelFlag
@@ -270,7 +284,7 @@ def handle(args: argparse.Namespace) -> int:
         result = run_pipeline(lib, args.id, version, pipe, registry, cancelled=cancel,
                               allow_remote=args.allow_remote, log=lambda m: print(m, flush=True))
         print(f"Manifest: {lib.version_dir(args.id, version) / 'version.json'}")
-        return 0 if result["status"] == "completed" else 1
+        return 0 if result["status"] in ("completed", "awaiting-approval") else 1
     if cmd == "delete":
         try:
             asset = lib.get(args.id)
@@ -290,6 +304,70 @@ def handle(args: argparse.Namespace) -> int:
                 return 1
         lib.delete(args.id)
         _print({"ok": True, "id": args.id}, args.json, f"Deleted {args.id}")
+        return 0
+    if cmd == "approve":
+        if args.approve == args.reject:
+            _print({"ok": False, "error": "pass exactly one of --approve or --reject"}, args.json,
+                   "✗ pass exactly one of --approve or --reject")
+            return 1
+        try:
+            record = lib.get_version(args.id, args.version)
+        except AssetNotFound:
+            _print({"ok": False, "error": f"version {args.version} of {args.id} not found"}, args.json,
+                   f"✗ version {args.version} of {args.id} not found")
+            return 1
+        when = "before"
+        for a in record.get("approvals", []):
+            if a.get("stage_id") == args.stage:
+                when = a.get("when", "before")
+                break
+        state = APPROVED if args.approve else REJECTED
+        set_approval(record, args.stage, when, state, args.note or None)
+        lib.save_version(record)
+        _print({"ok": True, "id": args.id, "version": args.version, "stage": args.stage,
+                "state": state}, args.json,
+               f"{args.stage}: {'approved' if args.approve else 'rejected'}")
+        return 0
+    if cmd == "approvals":
+        if args.all:
+            if args.asset:
+                _print({"ok": False, "error": "pass either --asset or --all, not both"}, args.json,
+                       "✗ pass either --asset or --all, not both")
+                return 1
+            out = []
+            for asset in lib.list():
+                pend = lib.pending_approvals(asset["id"])
+                for a in pend:
+                    out.append({**a, "asset": asset["id"], "asset_name": asset["name"],
+                                "version": (asset.get("latest_version") or {}).get("version")})
+            _print({"pending": out}, args.json,
+                   "\n".join(f"{o['asset']} {o['version']} {o['stage_id']} ({o['when']}): awaiting approval" for o in out)
+                   or "No pending approvals")
+            return 0
+        if not args.asset:
+            _print({"ok": False, "error": "give --asset, or use --all"}, args.json,
+                   "✗ give --asset, or use --all")
+            return 1
+        try:
+            if args.version:
+                record = lib.get_version(args.asset, args.version)
+            else:
+                record = lib.summary(args.asset)
+                latest = record.get("latest_version") or {}
+                version = latest.get("version")
+                if not version:
+                    _print({"ok": False, "error": f"no versions for {args.asset}"}, args.json,
+                           f"✗ no versions for {args.asset}")
+                    return 1
+                record = lib.get_version(args.asset, version)
+        except AssetNotFound:
+            _print({"ok": False, "error": f"asset {args.asset} not found"}, args.json,
+                   f"✗ asset {args.asset} not found")
+            return 1
+        data = {"asset": args.asset, "version": record["version"], "pending": pending_approvals(record)}
+        _print(data, args.json,
+               "\n".join(f"{a['stage_id']} ({a['when']}): awaiting approval" for a in data["pending"])
+               or "No pending approvals")
         return 0
     if cmd == "disclosure":
         return _disclosure(args, lib)

@@ -20,6 +20,7 @@ from pathlib import Path
 from tools.core.assets import Library
 from tools.core.pipeline import run
 from tools.core.pipelines import get
+from tools.tests.test_core import run_to_completion
 from tools.core.providers import default_registry
 from tools.core.storage import slug
 from tools.core import storage
@@ -82,8 +83,8 @@ class RegressionProp3dTest(unittest.TestCase):
                   "target_height_m": "1.0", "max_triangles": "5000", "name": name}
         version = self.lib.new_version(asset["id"], "prop-3d", params)
         start = time.monotonic()
-        rec = run(self.lib, asset["id"], version["version"], get("prop-3d"),
-                  default_registry(), log=lambda m: None)
+        rec = run_to_completion(self.lib, asset["id"], version["version"], get("prop-3d"),
+                                default_registry(), log=lambda m: None)
         elapsed = time.monotonic() - start
         key = f"prop-3d/{recipe}"
         prev = self.baseline.get(key, {}).get("seconds")

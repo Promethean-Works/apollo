@@ -18,6 +18,11 @@
     empty, `..` traversal, absolute paths; allows docs, tools/manifests, unreal screenshots,
     source-assets; rejects files outside allowed roots).
 
+### Fixed
+- `components/job-view.tsx`: `projectFromUrl()` guarded `window` access (`typeof window ===
+  "undefined"`) so the job page server-renders instead of crashing with `window is not defined`
+  and falling back to client-only rendering.
+
 ## Unreleased: session 13, 2026-12-19
 
 ### Added

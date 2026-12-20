@@ -10,7 +10,22 @@ import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
-export function AssetCard({ asset }: { asset: AssetSummary }) {
+export function AssetCard({
+  asset,
+  onDelete,
+  onSelect,
+  selected = false,
+  deleting = false,
+  loading = false,
+}: {
+  asset: AssetSummary;
+  /** Signalled by the page after its own confirmation dialog; card performs the DELETE. */
+  onDelete?: (id: string) => void;
+  onSelect?: (id: string, checked: boolean) => void;
+  selected?: boolean;
+  deleting?: boolean;
+  loading?: boolean;
+}) {
   const url = useProjectUrl();
   const v = asset.latest_version;
   const [localDeleting, setLocalDeleting] = useState(false);
@@ -20,8 +35,12 @@ export function AssetCard({ asset }: { asset: AssetSummary }) {
     try {
       const res = await fetch(`/api/assets/${asset.id}/delete`, { method: "DELETE" });
       const body = await res.json();
-      if (!res.ok) return toast.error(body.error ?? `Could not delete ${asset.name}`);
+      if (!res.ok) {
+        toast.error(body.error ?? `Could not delete ${asset.name}`);
+        return;
+      }
       toast.success(`Deleted ${asset.name}`);
+      onDelete?.(asset.id);
     } catch (e) {
       toast.error((e as Error).message);
     } finally {

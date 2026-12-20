@@ -46,11 +46,50 @@ type View = (typeof VIEWS)[number]["id"];
 
 export default function AssetsPage() {
   const url = useProjectUrl();
-  const { data, error } = usePoll<{ library: string; assets: AssetSummary[] }>(url("/api/assets"), 6000);
+  const { data, error, reload } = usePoll<{ library: string; assets: AssetSummary[] }>(url("/api/assets"), 6000);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState(0);
-  const assets = (data?.assets ?? []).filter((a) => FILTERS[filter].test(a) && `${a.name} ${a.category} ${a.tags.join(" ")}`.toLowerCase().includes(query.toLowerCase()));
-  const counts = (level: Level) => (data?.assets ?? []).filter((a) => (a.latest_version?.level ?? "draft") === level).length;
+  const [view, setView] = useState<View>("grid");
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [deleting, setDeleting] = useState<Set<string>>(new Set());
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [confirmTarget, setConfirmTarget] = useState<string | null>(null);
+  const [confirmTargets, setConfirmTargets] = useState<string[]>([]);
+
+  // Optimistically removed ids: cards vanish immediately on delete, then sync with the server.
+  // Only ever holds assets the server confirmed deleted, so no cleanup effect is needed.
+  const [locallyDeleted, setLocallyDeleted] = useState<Set<string>>(new Set());
+
+  const rawAssets = useMemo(() => data?.assets ?? [], [data]);
+
+  function handleAssetDelete(id: string) {
+    setLocallyDeleted((prev) => {
+      const next = new Set(prev);
+      next.add(id);
+      return next;
+    });
+    setSelected((prev) => { const next = new Set(prev); next.delete(id); return next; });
+    setDeleting((prev) => { const next = new Set(prev); next.delete(id); return next; });
+    reload();
+  }
+
+  function handleBulkDelete() {
+    const ids = confirmTargets;
+    setConfirmOpen(false);
+    setConfirmTarget(null);
+    setConfirmTargets([]);
+    ids.forEach((id) => {
+      setLocallyDeleted((prev) => { const next = new Set(prev); next.add(id); return next; });
+      setSelected((prev) => { const next = new Set(prev); next.delete(id); return next; });
+    });
+    setDeleting(new Set(ids));
+    reload();
+  }
+
+  const assets = useMemo(() => rawAssets
+    .filter((a) => !locallyDeleted.has(a.id))
+    .filter((a) => FILTERS[filter].test(a) && `${a.name} ${a.category} ${a.brief} ${a.tags.join(" ")}`.toLowerCase().includes(query.toLowerCase())),
+  [rawAssets, query, filter, locallyDeleted]);
 
   const counts = useMemo(() => FILTERS.map((f, i) => ({
     ...f,
@@ -113,11 +152,98 @@ export default function AssetsPage() {
           })}
           {someSelected && <span className="text-xs font-medium text-muted-foreground">{selected.size} selected</span>}
         </div>
-        {error && <p className="text-sm text-red-300">{error}</p>}
-        {data && assets.length === 0 && <p className="text-sm text-muted-foreground">No assets match.</p>}
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
-          {assets.map((a) => <AssetCard key={a.id} asset={a} />)}
-        </div>
+        {error && <p className="text-sm text-destructive">{error}</p>}
+        {!data && <div className="flex flex-col items-center justify-center gap-3 py-24 text-center">
+          <div className="flex h-full w-full flex-col items-center justify-center gap-1 text-muted-foreground animate-pulse">
+            <Loader2 className="animate-spin size-6" />
+            <p className="text-xs">Loading assets</p>
+          </div>
+        </div>}
+        {data && assets.length === 0 && (
+          <div className="flex flex-col items-center justify-center gap-3 py-24 text-center">
+            <Box className="size-16 opacity-20 text-muted-foreground" />
+            <p className="text-sm text-muted-foreground">No assets match.</p>
+            {(query || filter !== 0) && <Button variant="outline" size="sm" onClick={() => { setQuery(""); setFilter(0); }}>Clear filters</Button>}
+          </div>
+        )}
+        {data && assets.length > 0 && view === "grid" && (
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+            {assets.map((a) => <AssetCard key={a.id} asset={a} selected={selected.has(a.id)} onSelect={(id, checked) => {
+              setSelected((prev) => { const next = new Set(prev); if (checked) next.add(id); else next.delete(id); return next; });
+            }} onDelete={(id) => handleAssetDelete(id)} deleting={deleting.has(a.id)} />)}
+          </div>
+        )}
+        {data && assets.length > 0 && view === "table" && (
+          <div className="rounded-md border">
+            <Table>
+              <TableHeader>
+                <TableRow className="border-b">
+                  <TableHead className="w-12 text-left pb-2 text-muted-foreground"><input type="checkbox" checked={allSelected} onChange={(e) => {
+                    setSelected(e.target.checked ? new Set(assets.map((a) => a.id)) : new Set());
+                  }} /></TableHead>
+                  <TableHead className="text-left pb-2 font-medium text-muted-foreground">Name</TableHead>
+                  <TableHead className="text-left pb-2 font-medium text-muted-foreground">Category · Engine</TableHead>
+                  <TableHead className="text-left pb-2 font-medium text-muted-foreground">Level</TableHead>
+                  <TableHead className="text-left pb-2 font-medium text-muted-foreground">Licence</TableHead>
+                  <TableHead className="text-left pb-2 font-medium text-muted-foreground">Status</TableHead>
+                  <TableHead className="text-right pb-2 font-medium text-muted-foreground w-20">Delete</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {assets.map((a) => {
+                  const v = a.latest_version;
+                  return (
+                    <TableRow key={a.id} className="hover:bg-muted/50 transition-colors">
+                      <TableCell className="pb-3 w-12"><input type="checkbox" checked={selected.has(a.id)} onChange={(e) => {
+                        setSelected((prev) => { const next = new Set(prev); if (e.target.checked) next.add(a.id); else next.delete(a.id); return next; });
+                      }} /></TableCell>
+                      <TableCell className="pb-3"><Link href={url(`/assets/${a.id}`)} className="font-medium">{a.name}</Link></TableCell>
+                      <TableCell className="pb-3 text-muted-foreground">{a.category} · {a.engine}</TableCell>
+                      <TableCell className="pb-3">
+                        <Badge variant="outline" className={cn("text-xs", v?.level === "exported" ? "text-primary" : "text-muted-foreground")}>
+                          {v?.level ?? "draft"}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="pb-3 text-muted-foreground">{v?.licence ?? "unknown"}</TableCell>
+                      <TableCell className="pb-3">
+                        <RunStatusInline status={v?.status ?? "planned"} interrupted={v?.interrupted} />
+                      </TableCell>
+                      <TableCell className="pb-3 text-right">
+                        <button type="button" onClick={(e) => { e.stopPropagation(); openSingleDelete(a.id); }}
+                          disabled={deleting.has(a.id)} className="text-xs text-destructive underline underline-offset-4 hover:bg-destructive/10 rounded px-1 py-0.5">
+                          Delete
+                        </button>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </div>
+        )}
+        <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle>{confirmTargets.length > 1 ? `Delete ${confirmTargets.length} assets?` : `Delete "${confirmTarget}"?`}</DialogTitle>
+              <DialogDescription>{confirmTargets.length > 1
+                ? "This cannot be undone and will remove all versions of each selected asset."
+                : `This cannot be undone and will remove all versions of "${confirmTarget}".`}</DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button variant="outline" size="sm" onClick={() => { setConfirmTarget(null); setConfirmTargets([]); }} disabled={deleting.size > 0}>
+                Cancel
+              </Button>
+              <Button variant="destructive" size="sm" onClick={() => {
+                setConfirmTarget(null);
+                setConfirmTargets([]);
+                if (confirmTargets.length > 1) handleBulkDelete();
+                else if (confirmTarget) handleAssetDelete(confirmTarget);
+              }} disabled={deleting.size > 0}>
+                {deleting.size > 0 ? <span className="flex items-center gap-1">Deleting...</span> : "Delete"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </div>
     </>
   );

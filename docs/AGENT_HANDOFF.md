@@ -260,6 +260,9 @@ The browser test from session 3 wrote only to a scratch library, never to `~/apo
   outside allowed roots).
 - Verification: Python suite 166 tests, 165 pass (1 pre-existing environmental failure unrelated);
   typecheck pass; lint 0 errors; vitest 36/36; next build OK.
+- Fixed `components/job-view.tsx`: `projectFromUrl()` now guards `window` access
+  (`typeof window === "undefined"`) so `/jobs/[id]` server-renders instead of crashing with
+  `window is not defined` and falling back to client-only rendering.
 
 ## Blockers / approvals needed
 

@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased: session 17, 2026-12-20
+
+### Added
+- Agents screen now matches the rest of the Studio: normal header, project-scoped URLs, and a
+  standalone compose form instead of cramming it into the page header.
+  - `app/agents/page.tsx`: rewritten to use `useProjectUrl()` for `?project=` scoping; header
+    description shows conversation count; Collapse/Compose toggle for `AgentComposer` moved out of
+    `PageHeader` into its own section; thread cards show a runner chip (Claude Code / OpenCode /
+    omp / Hermes), turn count and started time; delete dialog wired to `DELETE /api/threads/<id>`;
+    unused imports removed.
+  - `app/agents/[id]/page.tsx`: summary strip under the header (agent, role, mode, turns, started
+    time; compare-group row when part of a side-by-side comparison).
+  - `components/agent-composer.tsx`: accepts a `className` prop so the list page can hide it.
+
 ## Unreleased: session 14, 2026-12-20
 
 ### Added
@@ -22,6 +36,14 @@
 - `components/job-view.tsx`: `projectFromUrl()` guarded `window` access (`typeof window ===
   "undefined"`) so the job page server-renders instead of crashing with `window is not defined`
   and falling back to client-only rendering.
+
+### Changed
+- `components/studio/asset-card.tsx`: asset card reworked on the shadcn/ui `Card` primitives —
+  top action bar with hover-revealed select checkbox (when bulk-selecting) and Delete trash can;
+  card owns its own shadcn `Dialog` confirmation (“Delete …? This cannot be undone…”) so the
+  trash works on both `/assets` (grid) and `/` (home); image status overlay chip on the
+  thumbnail (running/failed/cancelled/interrupted); size badge shown only for GLBs; live status
+  repeated inline under the asset name; “Open GLB” button under processed GLB assets.
 
 ## Unreleased: session 13, 2026-12-19
 

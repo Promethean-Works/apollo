@@ -39,6 +39,21 @@ Last updated: 2026-12-19, end of session 12 (Claude Code).
 **Note:** `backend/tools/core/cli.py` was accidentally truncated during this session and reconstructed; `registry` and
 `pipelines` are now in scope for `asset run|resume`/`pipeline plan`. Verified working.
 
+## Session 17 (2026-12-20): Agents screen improvements
+
+- Agents list page (`app/agents/page.tsx`): rewritten to match the rest of the Studio —
+  `useProjectUrl()` for `?project=` scoping, normal header with conversation count,
+  Collapse/Compose toggle for `AgentComposer` moved out of `PageHeader` into its own
+  section; each thread card shows a runner chip (Claude Code / OpenCode / omp / Hermes),
+  turn count and started-ago time; delete dialog wired to `DELETE /api/threads/<id>`.
+  Removed unused `Link`/`Search`/`toast` imports.
+- Agent detail page (`app/agents/[id]/page.tsx`): summary strip under the header showing
+  agent, role, mode, turns, started time, and a "Compare group · side by side" row when
+  the thread belongs to a side-by-side comparison.
+- `components/agent-composer.tsx`: accepts a `className` prop so the list page can hide it.
+- Verification: `tsc --noEmit` exit 0; ESLint on touched files 0 errors; `npx vitest run`
+  37/37 pass; `npx next build` Errors: 0.
+
 ## Session 2 (2026-12-18): KILN, PAGAN, SEGAN
 
 - Owner asked to add https://kiln3d.dev/, https://pagan.top/, https://segan.top/ as backends/integrations.
@@ -263,6 +278,25 @@ The browser test from session 3 wrote only to a scratch library, never to `~/apo
 - Fixed `components/job-view.tsx`: `projectFromUrl()` now guards `window` access
   (`typeof window === "undefined"`) so `/jobs/[id]` server-renders instead of crashing with
   `window is not defined` and falling back to client-only rendering.
+
+## Session 15 (2026-12-20): asset card rework
+
+- **Asset card** (`components/studio/asset-card.tsx`): reworked on the shadcn/ui `Card` primitives
+  (dropped `Card` itself, kept `CardHeader`/`CardContent`/`CardAction`):
+  - Top action bar above the thumbnail holds the select checkbox (when `onSelect` given) and the
+    hover-revealed Delete trash can; both appear on hover and stop click propagation so they
+    don't navigate to the asset page.
+  - Card owns its own shadcn `Dialog` confirmation (“Delete …? This cannot be undone…”), so the
+    trash works consistently on both `/assets` (grid) and `/` (home). `onDelete` callback tells
+    the parent to remove the card from its list after a successful DELETE (`app/page.tsx` reloads
+    the assets poll so recent-asset cards disappear from `/`).
+  - Thumbnail renders full-bleed with a status overlay chip (`running`, `failed`, `cancelled`,
+    `interrupted`) only when the version is in a meaningful non-completed state; GLB size badge
+    shown only when the main artifact is a GLB.
+  - Live status repeated inline under the asset name alongside the level/licence/category chips.
+  - “Open GLB” button under processed GLB assets, opening the served GLB in a new tab.
+  - `npm run typecheck` exit 0; `npm run lint` 0 errors on the file; `npx vitest run` 36/36;
+    `next build` 0 errors.
 
 ## Blockers / approvals needed
 

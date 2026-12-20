@@ -1,6 +1,6 @@
 # Agent handoff
 
-Last updated: 2026-12-19, end of session 12 (Claude Code).
+Last updated: 2026-12-20, end of session 17 (Claude Code).
 
 ## Current state
 
@@ -36,8 +36,25 @@ Last updated: 2026-12-19, end of session 12 (Claude Code).
 - **#4 CI workflow** (KNOWN_ISSUES #13): `.github/workflows/ci.yml` — GitHub Actions matrix on ubuntu/windows/macOS
   running `typecheck`, `lint`, `vitest`, `next build`, and Python unit tests.
 
-**Note:** `backend/tools/core/cli.py` was accidentally truncated during this session and reconstructed; `registry` and
-`pipelines` are now in scope for `asset run|resume`/`pipeline plan`. Verified working.
+**Note:**
+- `backend/tools/core/cli.py` was accidentally truncated during this session and reconstructed; `registry` and
+  `pipelines` are now in scope for `asset run|resume`/`pipeline plan`. Verified working.
+
+## Session 16 (2026-12-20): Library source-assets root now browsable
+
+- **Library top-level `source-assets` folder:** clicking it returned 403 “Not readable”. `resolveReadable`
+  in `lib/server/paths.ts` only matched `relative.startsWith("source-assets/")`, so the bare folder name
+  `source-assets` (sent by the Library breadcrumb as `dir=source-assets`) fell through to the repo-relative
+  branch, resolved against `<game repo>/source-assets` (missing), returned `null` → 403. Fix: handle
+  `relative === "source-assets"` directly, resolving against `sourceAssetsDir()` (`~/apollo/source-assets`,
+  verified readable) and rejecting when it is missing or not a directory.
+  - `lib/server/paths.ts`: added the bare-`source-assets` branch before the `source-assets/` prefix branch;
+    uses `statSync` with a try/catch so a missing root returns `null` (403) rather than throwing.
+  - `tests/security.test.ts`: added “allows reading the bare source-assets root folder” vitest case
+    (now 10 cases).
+  - `CHANGELOG.md`: Unreleased → Fixed entry.
+- Verification: `npm run typecheck` exit 0; `npm run lint` 0 errors on touched files;
+  `npx vitest run tests/security.test.ts` 10/10 pass; `next build` 0 errors (unchanged code path).
 
 ## Session 17 (2026-12-20): Agents screen improvements
 
@@ -337,6 +354,22 @@ a `python -m tools provider install <id>` job (live log on its job page), implem
 - D5 run CLI: `python -m tools asset run <id> --pipeline character-3d --param path=<mesh.glb>
   [--param target_height_m=1.8 --param max_triangles=5000]`.
 - Plan first: `python -m tools pipeline plan character-3d --param path=<mesh.glb> --json`.
+## Session 17 (2026-12-20): preview.png blank bug fixed
+
+- **Known issue: `preview.png` was always blank.** `BlenderThumbnail` (`backend/tools/core/blender.py`,
+  stage `preview` in `prop-3d` / `character-3d`) wrote a valid but fully transparent 512x512 PNG (alpha 0
+  everywhere, ~57 KB) and still reported success, so the fix is easy to miss.
+- **Root cause:** `preview_thumbnail.py` set the camera rotation to `(cam_obj.location - center)` while the
+  camera looks down its **-Z** axis; -Z then pointed *away* from the mesh, so the camera framed empty space.
+- **Fix:** `(center - cam_obj.location)` (look from camera toward the mesh) in
+  `backend/tools/core/blender_scripts/preview_thumbnail.py:34`.
+- **Regression test:** `tools.tests.test_core.RealPreviewThumbnailTest.test_preview_has_visible_pixels`
+  runs a real `prop-3d` crate and asserts the preview PNG has >5% visible (alpha>0) pixels and some
+  fully opaque ones. Fails with the inverted camera (0.0% visible), passes with the fix (~20% visible).
+  Verified: new test fails on the buggy script and passes after the fix; full suite has 2 pre-existing,
+  unrelated failures (missing `/tmp/char_in.glb` rig test; `test_only_listed_plugins_are_loaded` plugin
+  class-identity under the `-t .` discovery prefix). `npm run typecheck` passes.
+
 ## Useful facts
 
 - Reference machine: Apple M1 Pro, 16 GB, macOS 27.3, Python 3.15.3, Node 26.14.

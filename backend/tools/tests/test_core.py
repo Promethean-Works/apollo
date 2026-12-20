@@ -517,6 +517,36 @@ class RealProp3dTest(unittest.TestCase):
         self.assertEqual(manifest["artifacts"]["process:mesh"]["sha256"], storage.sha256(pkg / "test-crate.glb"))
 
 
+@unittest.skipUnless(BLENDER, "Blender not installed")
+class RealPreviewThumbnailTest(unittest.TestCase):
+    """The preview stage must render the mesh, not an empty frame (camera looking away => alpha 0)."""
+
+    def test_preview_has_visible_pixels(self):
+        from PIL import Image
+        from tools.core import pipelines
+
+        tmp = Path(tempfile.mkdtemp())
+        lib = Library(tmp)
+        asset = lib.create("Preview test", category="prop")
+        v = lib.new_version(asset["id"], "prop-3d", {"source": "procedural", "recipe": "crate", "seed": 3,
+                                                    "target_height_m": "1.0", "max_triangles": "5000"})
+        rec = run(lib, asset["id"], v["version"], pipelines.get("prop-3d"), default_registry(), log=lambda m: None)
+        self.assertEqual(rec["status"], "completed", rec.get("error"))
+        # The preview stage ran and recorded a PNG.
+        self.assertEqual(rec["stages"]["preview"]["status"], "completed")
+        art = rec["artifacts"]["preview:png"]
+        self.assertIn("preview", art["stage"])
+        png = lib.version_dir(asset["id"], v["version"]) / art["path"]
+        # What the bug produced: fully transparent (alpha == 0 everywhere).
+        img = Image.open(png).convert("RGBA")
+        import numpy as np
+        a = np.array(img)
+        self.assertEqual(img.size[0], 512)
+        visible = float((a[..., 3] > 0).mean())
+        self.assertGreater(visible, 0.05, f"preview is mostly transparent ({visible:.3%}); camera likely looks away from the mesh")
+        self.assertGreaterEqual(float(a[..., 3].max()), 255, "no fully opaque pixels; lighting/mesh missing")
+
+
 class DeleteTest(unittest.TestCase):
     def setUp(self):
         self.lib = Library(Path(tempfile.mkdtemp()))

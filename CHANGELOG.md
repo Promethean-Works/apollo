@@ -2,6 +2,12 @@
 
 ## Unreleased: session 17, 2026-12-20
 
+### Fixed
+- **`preview.png` was always blank.** The thumbnail render (`preview_thumbnail.py`) aimed the camera away
+  from the mesh, producing a fully transparent 512x512 PNG that still reported success. Now aims from the
+  camera toward the mesh; `test_core.RealPreviewThumbnailTest` guards the regression (asserts visible
+  pixels, catches the inverted camera).
+
 ### Added
 - Agents screen now matches the rest of the Studio: normal header, project-scoped URLs, and a
   standalone compose form instead of cramming it into the page header.
@@ -33,6 +39,10 @@
     source-assets; rejects files outside allowed roots).
 
 ### Fixed
+- `lib/server/paths.ts`: `resolveReadable` now allows reading the bare `source-assets` folder
+  itself (previously only `source-assets/<path>` matched), so clicking the top-level source-assets
+  folder in the Library returns its contents instead of a 403 “Not readable”. Added a vitest case
+  in `tests/security.test.ts`.
 - `components/job-view.tsx`: `projectFromUrl()` guarded `window` access (`typeof window ===
   "undefined"`) so the job page server-renders instead of crashing with `window is not defined`
   and falling back to client-only rendering.

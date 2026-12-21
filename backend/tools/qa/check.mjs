@@ -17,9 +17,11 @@ import path from 'node:path';
 
 const [url, label] = process.argv.slice(2);
 const quick = process.argv.includes('--quick');
+const closeups = process.argv.includes('--closeups');
+const presets = process.argv.slice(2).filter(a => a.startsWith('--preset=')).map(a => a.slice('--preset='.length));
 
 if (!url || !label) {
-  console.error('usage: node check.mjs <url> <label> [--quick]');
+  console.error('usage: node check.mjs <url> <label> [--quick] [--closeups] [--preset=<name> ...]');
   process.exit(2);
 }
 
@@ -106,6 +108,26 @@ try {
   const emBad = emTexts.filter(([, t]) => t.includes('—'));
   test('no em dashes in UI text', emTexts.map((e) => e[0]), emBad.map((e) => e[0]), emBad.length === 0, emBad.length ? `em dash in: ${emBad.map((e) => e[0]).join(', ')}` : 'clean');
 
+  // --closeups: capture every requested camera preset at 1920x1080 into closeups/,
+  // mirroring the kayak game's close-up fidelity pass.
+  if (closeups && presets.length) {
+    const closeDir = path.join(outDir, 'closeups');
+    fs.mkdirSync(closeDir, { recursive: true });
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    for (const name of presets) {
+      await page.goto(`${url}?shot=${name}`, { waitUntil: 'load', timeout: 60000 });
+      await page.waitForFunction(() => window.__ready === true, null, { timeout: 90000 }).catch(() => {});
+      await sleep(1800);
+      const f = path.join(closeDir, `${name}.png`);
+      await page.screenshot({ path: f });
+      report.shots.push({ file: path.relative(process.cwd(), f), note: `closeup ${name}` });
+    }
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto(url, { waitUntil: 'load', timeout: 60000 });
+    await page.waitForFunction(() => window.__ready === true, null, { timeout: 90000 }).catch(() => {});
+    await sleep(1200);
+  }
+
   // Movement smoke test only if __kayak exposes state (a game page).
   const a = await state();
   if (a && !a.error) {
@@ -132,8 +154,19 @@ try {
   report.fatal = String(e.stack || e);
 } finally {
   await browser.close();
-  fs.writeFileSync(path.join(outDir, 'report.json'), JSON.stringify(report, null, 2) + '\n');
+  const errs = report.console.filter(c => c.startsWith('[error]'));
+  console.log(`QA ${label}: ready=${report.ready} (${report.readyMs ?? 0} ms) `
+    + `pageErrors=${report.pageErrors.length} consoleErrors=${errs.length} `
+    + `failedRequests=${report.failedRequests.length} fps=${JSON.stringify(report.fps)}`);
+  for (const t of report.tests) {
+    console.log(`  ${t.pass ? 'PASS' : 'FAIL'}  ${t.name}: ${t.detail}`);
+  }
+  for (const e of [...report.pageErrors, ...errs].slice(0, 8)) {
+    console.log('  ERROR ' + e.split('\n')[0]);
+  }
+  if (report.fatal) console.log('  FATAL ' + report.fatal.split('\n')[0]);
   const passed = report.tests.every((t) => t.pass) && !report.fatal && report.pageErrors.length === 0;
-  console.log(`QA ${label}: ${report.tests.length} tests, ${report.tests.filter((t) => t.pass).length} passed, fps ${JSON.stringify(fps)}`);
+  console.log(`Screenshots: ${report.shots.map(s => s.file).join(', ')}`);
+  console.log(`Full report: ${path.join(outDir, 'report.json')}`);
   process.exit(passed ? 0 : 1);
 }

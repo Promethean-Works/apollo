@@ -426,3 +426,40 @@ a `python -m tools provider install <id>` job (live log on its job page), implem
 - D1 run CLI: `python -m tools asset run <id> --pipeline prop-3d-from-brief --param brief="..." 
   [--param seed=1 --param image_width=512 --param image_height=512 --param image_steps=4]`.
   Plan first: `python -m tools pipeline plan prop-3d-from-brief --param brief="..." --json`.
+
+## Session run-log template (RUNLOG-style)
+
+Modelled on `tiagozaccaro/local-ai-agent-team-game` RUNLOG.md: every session appends a block with
+wall time, session steps by tool, subagent calls, context tokens, files changed, QA evidence, and a
+Totals table across sessions. Copy this block for each session:
+
+```
+## Session N (YYYY-MM-DD): one-line summary
+
+| Metric | Value |
+|---|---|
+| Wall time (min) | N |
+| Main-session steps | N; edit N, bash N, task N, read N |
+| Subagent calls | N (name xN, name xN, ...) |
+| Context at end (main session) | N tokens |
+| Output / reasoning tokens (main session) | N / N |
+| Result | N files changed, +N / -N; commit <sha> |
+
+- **What landed:** ...
+- **QA evidence:** ... (e.g. `python -m tools qa run ...` exit 0, `benchmark --concurrency N`,
+  `pytest`/`vitest`/`tsc`/lint results)
+- **Media:** ... (screenshots, clips, GLBs)
+
+## Totals
+
+| | R1 | R2 | ... | RN | Total |
+|---|---|---|---|---|---|
+| Wall time (min) | N | N | ... | N | ~N |
+| Main-session steps | N | N | ... | N | N |
+| Subagent calls | N | N | ... | N | N |
+| Context at end | N tokens | N tokens | ... | N tokens | peak N tokens |
+| Lines changed | +N/-N | +N/-N | ... | +N/-N | ~N added |
+```
+
+Keep each block under ~60 lines; link to full evidence under `qa/out/<label>/report.json` and
+`benchmark_baseline.json` rather than pasting raw numbers here.

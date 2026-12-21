@@ -445,6 +445,15 @@ def _benchmark(args) -> int:
     else:
         peak_rss_mb = round(peak_rss_bytes / 1024, 2)
 
+    stages_out = []
+    for sid, st in (result.get("stages") or {}).items():
+        stages_out.append({
+            "id": sid,
+            "status": st.get("status"),
+            "seconds": st.get("seconds"),
+            "provider": st.get("provider"),
+        })
+    stages_out.sort(key=lambda s: s["id"])
     out = {
         "ok": result["status"] == "completed",
         "pipeline": pipe.id,
@@ -454,13 +463,15 @@ def _benchmark(args) -> int:
         "validation_passed": bool((result.get("validation") or {}).get("passed")),
         "wall_seconds": round(wall_seconds, 3),
         "peak_rss_mb": peak_rss_mb,
+        "stages": stages_out,
         "machine": _machine_summary(),
         "params": params,
         "run_at": end_wall.isoformat(),
     }
+    stage_text = "; ".join(f"{s['id']}={s['seconds']}s ({s['status']})" for s in stages_out)
     _print(out, args.json,
            f"{pipe.id}: {result['status']} in {wall_seconds:.2f}s (peak child RSS {peak_rss_mb} MiB) "
-           f"level={result.get('level')} validation={'passed' if out['validation_passed'] else 'not passed'}")
+           f"level={result.get('level')} validation={'passed' if out['validation_passed'] else 'not passed'} | {stage_text}")
 
     _append_baseline(args.baseline, out)
     return 0 if result["status"] == "completed" else 1

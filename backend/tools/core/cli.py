@@ -50,6 +50,14 @@ def add_parsers(subparsers) -> None:
     br.add_argument("--json", action="store_true", help="Print result as JSON")
     br.add_argument("--baseline", default="benchmark_baseline.json",
                     help="Baseline file (default: benchmark_baseline.json next to this module)")
+
+    qa = subparsers.add_parser("qa", help="Headless-browser QA: load a page, drive it, capture screenshots + report.json")
+    qsub = qa.add_subparsers(dest="qa_cmd", required=True)
+    qr = qsub.add_parser("run", help="Run a headless QA check against a served page")
+    qr.add_argument("url", help="Page URL to load (e.g. http://127.0.0.1:4851/)")
+    qr.add_argument("label", help="Short name for qa/out/<label>/")
+    qr.add_argument("--quick", action="store_true", help="Shorter hold times (faster smoke check)")
+    qr.add_argument("--json", action="store_true", help="Print the report as JSON")
     asset = subparsers.add_parser("asset", help="The asset library: create, run pipelines, inspect, export")
     asub = asset.add_subparsers(dest="asset_cmd", required=True)
     an = asub.add_parser("new", help="Create an asset")
@@ -222,6 +230,8 @@ def handle(args: argparse.Namespace) -> int:
         return _benchmark(args)
     if args.domain == "upgrade":
         return _upgrade(args)
+    if args.domain == "qa":
+        return _qa(args)
 
     from tools.core import pipelines
     from tools.core.approvals import APPROVED, PENDING, REJECTED, pending_approvals, set_approval
@@ -454,6 +464,44 @@ def _benchmark(args) -> int:
 
     _append_baseline(args.baseline, out)
     return 0 if result["status"] == "completed" else 1
+
+
+def _qa(args) -> int:
+    import os
+    import subprocess
+
+    cwd = Path(__file__).resolve().parents[2]  # backend/
+    check = cwd / "tools" / "qa" / "check.mjs"
+    if not check.exists():
+        _print({"ok": False, "error": f"qa harness not found: {check}"}, args.json,
+               f"✗ qa harness not found: {check}")
+        return 1
+    cmd = ["node", str(check), args.url, args.label]
+    if args.quick:
+        cmd.append("--quick")
+    try:
+        result = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True,
+                                timeout=300)
+    except subprocess.TimeoutExpired:
+        _print({"ok": False, "error": "qa check timed out after 300 s"}, args.json,
+               "✗ qa check timed out after 300 s")
+        return 1
+    report_path = cwd / "qa" / "out" / args.label / "report.json"
+    report = None
+    if report_path.exists():
+        try:
+            report = json.loads(report_path.read_text())
+        except Exception:
+            pass
+    out = {"ok": result.returncode == 0, "stdout": result.stdout, "stderr": result.stderr,
+           "report": report}
+    if args.json:
+        _print(out, True, "")
+    else:
+        print(result.stdout, end="")
+        if result.stderr:
+            print(result.stderr, end="", file=sys.stderr)
+    return result.returncode
 
 
 def _machine_summary() -> dict:

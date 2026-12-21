@@ -1,8 +1,47 @@
 # Agent handoff
 
-Last updated: 2026-12-19, end of session 10 (Claude Code).
+Last updated: 2026-12-20, end of session 18 (Claude Code).
 
 ## Current state
+
+## Session 18 (2026-12-21): Approval gates & multi-engine pipeline (+ Unity)
+
+- **Backend:** `backend/tools/core/engines.py` (`Engine` dataclass, lazy registry `get()`,
+  `engine_tail_stages()` building import check → verdict → package) now includes **Unity 6**
+  alongside Godot/Unreal/generic; `backend/tools/core/providers/unity.py` (`unity-import`,
+  `engine.import-check.unity`) and `backend/tools/core/validation.py`
+  `validate_unity_import` added. `backend/tools/core/approvals.py` (gate state machine
+  `pending / approved / rejected`, `set_approval`/`approval_state`/`pending_approvals`).
+  `pipeline.py` `run()` pauses at unapproved gates with status `awaiting-approval` (exit 0, not
+  a failure); `asset resume` continues once every pending gate is decided; `plan()` reports
+  each gate's state. Dependency-aware skipping: when an input-producing stage is skipped
+  (engine not installed), dependent optional stages (engine-check) are skipped too instead of
+  failing. `pipelines.py` reworks `prop-3d` and `character-3d` to use `engines.engine_tail_stages`;
+  `validate` has `approval="after"`, `package` has `approval="before"`; from-brief `source` has
+  `approval="after"`.
+- **CLI:** `asset approve <id> <version> <stage> --approve|--reject [--note] [--json]` and
+  `asset approvals [--asset <id>|--all] [--version] [--json]`; awaiting-approval counts as completed
+  (exit 0).
+- **Frontend:** `lib/studio-types.ts` gains `Approval` plus `approval`/`approval_state` on
+  `StageState`/`PlanRow` and `awaiting-approval`/`rejected` on `VersionStatus`; new API routes
+  `POST /api/assets/[id]/approve` and `GET /api/approvals`; new `Approvals` page (`app/approvals/`),
+  `ApprovalRow` component (`components/studio/approvals.tsx`), approval chips + decide buttons wired
+  into the asset page stage timeline, and an "Approvals" entry (with pending count badge) in the
+  sidebar.
+- **Verification:** Python `test_core` + `test_regression` + provider/assets/security/pipeline
+  suites 99/100 OK (single failure is pre-existing environmental `RealCharacterRigTest` needs
+  `/tmp/char_in.glb`); Unity engine tail verified end-to-end (engine-import + engine-check
+  skipped when Unity absent, package → `exported: True`); `tsc --noEmit` exit 0; ESLint 0
+  errors on touched files; `npx vitest run` 37/37; `npx next build` exit 0.
+
+## Next steps
+
+1. Build approvals dashboard UI (`app/approvals/page.tsx`) — done this session.
+2. Approval row component (`components/studio/approvals.tsx`) — done this session.
+3. Wire approval chips/buttons into `app/assets/[id]/page.tsx` stage timeline — done this session.
+4. Run `npm run typecheck && npm run lint && npx vitest run && npx next build` for frontend — pass.
+5. Update `docs/PIPELINES.md`, `docs/ARCHITECTURE.md`, `docs/AGENT_HANDOFF.md`, `CHANGELOG.md` — done this session.
+6. Commit everything on `feat/contract-tests`.
 
 - **Milestone A: done.** Docs, research, ADRs 0001–0006.
 - **Milestones B and C (the `prop-3d` vertical slice): built and verified on macOS arm64.** The owner asked
@@ -36,8 +75,40 @@ Last updated: 2026-12-19, end of session 10 (Claude Code).
 - **#4 CI workflow** (KNOWN_ISSUES #13): `.github/workflows/ci.yml` — GitHub Actions matrix on ubuntu/windows/macOS
   running `typecheck`, `lint`, `vitest`, `next build`, and Python unit tests.
 
-**Note:** `backend/tools/core/cli.py` was accidentally truncated during this session and reconstructed; `registry` and
-`pipelines` are now in scope for `asset run|resume`/`pipeline plan`. Verified working.
+**Note:**
+- `backend/tools/core/cli.py` was accidentally truncated during this session and reconstructed; `registry` and
+  `pipelines` are now in scope for `asset run|resume`/`pipeline plan`. Verified working.
+
+## Session 16 (2026-12-20): Library source-assets root now browsable
+
+- **Library top-level `source-assets` folder:** clicking it returned 403 “Not readable”. `resolveReadable`
+  in `lib/server/paths.ts` only matched `relative.startsWith("source-assets/")`, so the bare folder name
+  `source-assets` (sent by the Library breadcrumb as `dir=source-assets`) fell through to the repo-relative
+  branch, resolved against `<game repo>/source-assets` (missing), returned `null` → 403. Fix: handle
+  `relative === "source-assets"` directly, resolving against `sourceAssetsDir()` (`~/apollo/source-assets`,
+  verified readable) and rejecting when it is missing or not a directory.
+  - `lib/server/paths.ts`: added the bare-`source-assets` branch before the `source-assets/` prefix branch;
+    uses `statSync` with a try/catch so a missing root returns `null` (403) rather than throwing.
+  - `tests/security.test.ts`: added “allows reading the bare source-assets root folder” vitest case
+    (now 10 cases).
+  - `CHANGELOG.md`: Unreleased → Fixed entry.
+- Verification: `npm run typecheck` exit 0; `npm run lint` 0 errors on touched files;
+  `npx vitest run tests/security.test.ts` 10/10 pass; `next build` 0 errors (unchanged code path).
+
+## Session 17 (2026-12-20): Agents screen improvements
+
+- Agents list page (`app/agents/page.tsx`): rewritten to match the rest of the Studio —
+  `useProjectUrl()` for `?project=` scoping, normal header with conversation count,
+  Collapse/Compose toggle for `AgentComposer` moved out of `PageHeader` into its own
+  section; each thread card shows a runner chip (Claude Code / OpenCode / omp / Hermes),
+  turn count and started-ago time; delete dialog wired to `DELETE /api/threads/<id>`.
+  Removed unused `Link`/`Search`/`toast` imports.
+- Agent detail page (`app/agents/[id]/page.tsx`): summary strip under the header showing
+  agent, role, mode, turns, started time, and a "Compare group · side by side" row when
+  the thread belongs to a side-by-side comparison.
+- `components/agent-composer.tsx`: accepts a `className` prop so the list page can hide it.
+- Verification: `tsc --noEmit` exit 0; ESLint on touched files 0 errors; `npx vitest run`
+  37/37 pass; `npx next build` Errors: 0.
 
 ## Session 2 (2026-12-18): KILN, PAGAN, SEGAN
 
@@ -104,8 +175,27 @@ The browser test from session 3 wrote only to a scratch library, never to `~/apo
      `_unreal_verdict`, package marked engine-verified; `validate_unreal_import` profile +
      tests added. `unreal-editor` is never started or downloaded (`not-installed` until
      `APOLLO_UNREAL` points at it).
-   - Remaining D tasks need owner approval before any download: D2 (trellis.cpp ≈ 16.5 GB),
-     D7 (ComfyUI), D8 (remote providers).
+   - Milestone E first-run setup wizard — done (session 11, no downloads): `/setup` scans the machine
+  via `/api/setup/scan` (hardware + provider readiness), validates a game-repository root via
+  `/api/setup/validate`, creates the project via `/api/projects`, then reports "Set up complete" and
+  links to the assets library.
+  - `app/api/setup/scan/route.ts`, `app/api/setup/validate/route.ts`: new setup API routes.
+  - `lib/setup.ts`: pure `validateRepoRoot` (exists + is directory, `~` expansion), unit-tested.
+  - `app/setup/page.tsx`: scan → repository → review → done wizard UI.
+  - `components/app-sidebar.tsx`: Setup entry added to the Setup group.
+  - `tests/setup.test.ts`: 6 vitest cases for `validateRepoRoot`.
+  - Verified: `npm run typecheck` pass; `npm run lint` exit 0 (warnings only); `npx vitest run` 27/27;
+    setup page loads and reaches "Set up complete" in a real headed browser tab against
+    `http://127.0.0.1:4851/setup`.
+
+- Milestone E regression set — done (session 11, no downloads): `backend/tools/tests/test_regression.py` with 2 pinned prop-3d runs (crate, barrel, procedural source, real Blender 5.3 + Godot 4.7.2) asserting completed/exported/validation-pass/manifest sha, plus a per-run timing baseline recorded in `test_regression.baseline.json` (2× baseline = flaky-regression flag). Skipped when Blender/Godot absent.
+  - Verified: `PYTHONPATH=. python3 -m unittest tools.tests.test_regression` 2/2 OK; full suite 85 tests, only the pre-existing environmental `RealCharacterRigTest` failure.
+- Milestone E benchmark command — done (session 11, no downloads): `python -m tools benchmark run <pipeline>` runs a pipeline once in a temp library and records wall time + peak child RSS; results appended to `benchmark_baseline.json`. Verified on crate (7.62 s / 829.55 MiB) and barrel (7.18 s / 830.62 MiB); measured runs added to `docs/RESEARCH/HARDWARE.md` §4.
+- Milestone E upgrade guidance — done (session 11, no downloads): `python -m tools upgrade check` compares installed tool versions (node, python, blender, godot, ffmpeg) against `docs/DEVELOPMENT.md` §1 minimums; 13 unit tests for version parsing/comparison. Verified on this machine: all minimums met.
+- Milestone D install contract — done (session 11, no downloads): `trellis-cpp`, `ace-step`, `comfyui`, `meshy` now expose `install_hint` and `install()` so the Providers page "Install provider" button works. `trellis-cpp`/`ace-step`/`comfyui` refuse to download (user installs externally); `meshy` is online-only — nothing to install locally, just set `MESHY_API_KEY` and opt in per run.
+
+- Remaining D tasks need owner approval before any download: D2 (trellis.cpp ≈ 16.5 GB),
+  D7 (ComfyUI), D8 (Meshy — online-only, no local install; needs your MESHY_API_KEY).
 
 ## Session 7 (2026-12-19): Milestone D — remaining providers implemented (no downloads)
 
@@ -182,9 +272,91 @@ The browser test from session 3 wrote only to a scratch library, never to `~/apo
   - `lib/server/jobs.ts`: `listJobs` computes `queuePosition` for queued heavy jobs (oldest first).
   - Verified in a real headed browser tab against `http://127.0.0.1:4851/jobs`: 19 queued + 1 running prop-3d runs rendered "number 1 in line" through "number 12 in line" matching "1 running, 12 waiting" (the rest completed during the page load).
 
+## Session 12 (2026-12-19): asset deletion
+
+- **Asset deletion** (CLI + UI): removes an asset directory and every version and artifact from the
+  library. Permanent; exports copied to a game repo via `asset export --to` are untouched (Apollo never
+  writes there).
+  - `backend/tools/core/assets.py`: `Library.delete(asset_id)` validates the id (rejects path escape),
+    raises `AssetNotFound` when missing, then `shutil.rmtree`s the asset directory.
+  - `backend/tools/core/cli.py`: `asset delete` subcommand with `--yes` / `--json` flags. Requires
+    `--yes` when stdin is not a TTY.
+  - `backend/tools/tests/test_core.py`: `DeleteTest` (delete removes asset + all versions; unknown asset
+    and escaping ids raise `AssetNotFound`). Full suite 101 tests: 100 pass, 1 pre-existing environmental
+    failure (`RealCharacterRigTest` needs `/tmp/char_in.glb`), unrelated.
+  - `app/api/assets/[id]/delete/route.ts`: `DELETE` handler wrapping `asset delete --yes`.
+  - `app/assets/[id]/page.tsx`: destructive “Delete asset” button in the header (confirmation dialog, then redirect to the library).
+  - `components/studio/asset-card.tsx`: hover “Delete” button on every asset card (confirmation dialog).
+  - Typecheck (`tsc --noEmit`) exit 0; ESLint on all three files: no issues.
+
+## Session 13 (2026-12-19): ComfyUI security hardening
+
+- **ComfyUI hardening** (SECURITY.md §5, KNOWN_ISSUES #14 follow-up): `_enforce_hardening()` was a stub
+  that recorded policy but did not enforce it. It now:
+  - Loads pinned ComfyUI workflow templates from `backend/tools/core/workflows/` (only shipped
+    templates may be used; user-supplied workflows are rejected)
+  - Rejects any node whose `class_type` is not a ComfyUI built-in or a pinned custom node in
+    `ALLOWED_CUSTOM_NODES` for that workflow
+  - Rejects model inputs (ckpt_name, vae_name, control_net_name, …) that do not end in
+    `.safetensors` or `.gguf` (no pickles)
+  - `run()` now substitutes the prompt/seed into the template, POSTs the full workflow to
+    `/prompt`, polls `/history/<id>` for completion, and downloads the output image
+  - New pinned workflow template: `backend/tools/core/workflows/default.json` (text→image)
+- `backend/tools/tests/test_comfyui.py`: 17 unit tests — hardening pass/reject cases, workflow
+  loading/substitution, detect reachable/unreachable. All pass with mocked urllib (no ComfyUI
+  server needed).
+- Verification: Python suite 118 tests, 117 pass (1 pre-existing environmental failure unrelated);
+  typecheck pass; lint 0 errors; vitest 27/27; next build OK.
+
+## Session 14 (2026-12-20): contract and security tests
+
+- **Provider contract tests** (`backend/tools/tests/test_provider_contract.py`, 15 tests): every
+  registered provider has a kebab-case unique id, valid kind, non-empty name/homepage, valid
+  capability fields, valid licence records (commercial-clear needs source_url + verified_on),
+  `detect()` < 2 s and deterministic, and `assess()` never reports SUITABLE for a provider that is
+  not installed (remote providers are EXTERNAL).
+- **Pipeline engine tests** (`backend/tools/tests/test_pipeline.py`, 21 tests): DAG validation
+  (duplicate ids, missing capability/builtin, forward input refs), `plan()` provider resolution,
+  assessment recording, optional not-installed skip, `--allow-remote` for remote providers,
+  `run()` stage execution, output checksums + parent links, completed-stage skip on resume,
+  optional failure continues / non-optional failure fails, not-installed fails, builtin stages,
+  level progression, retries vs idempotent=false.
+- **Provenance tests** (`backend/tools/tests/test_assets.py`, 7 tests): artifact checksums recorded
+  and re-verifiable, parent links across stages, licence combination worst-of, unknown stays
+  unknown, version parent links on revise.
+- **Security tests**: `backend/tools/tests/test_security.py` (5 tests — `APOLLO_PLUGINS` only loads
+  listed `module:Class` plugins, broken/malformed plugins skipped without crashing) and
+  `tests/security.test.ts` (9 vitest cases — `resolveReadable` rejects NUL/empty, `..` traversal,
+  absolute paths; allows docs, tools/manifests, unreal screenshots, source-assets; rejects files
+  outside allowed roots).
+- Verification: Python suite 166 tests, 165 pass (1 pre-existing environmental failure unrelated);
+  typecheck pass; lint 0 errors; vitest 36/36; next build OK.
+- Fixed `components/job-view.tsx`: `projectFromUrl()` now guards `window` access
+  (`typeof window === "undefined"`) so `/jobs/[id]` server-renders instead of crashing with
+  `window is not defined` and falling back to client-only rendering.
+
+## Session 15 (2026-12-20): asset card rework
+
+- **Asset card** (`components/studio/asset-card.tsx`): reworked on the shadcn/ui `Card` primitives
+  (dropped `Card` itself, kept `CardHeader`/`CardContent`/`CardAction`):
+  - Top action bar above the thumbnail holds the select checkbox (when `onSelect` given) and the
+    hover-revealed Delete trash can; both appear on hover and stop click propagation so they
+    don't navigate to the asset page.
+  - Card owns its own shadcn `Dialog` confirmation (“Delete …? This cannot be undone…”), so the
+    trash works consistently on both `/assets` (grid) and `/` (home). `onDelete` callback tells
+    the parent to remove the card from its list after a successful DELETE (`app/page.tsx` reloads
+    the assets poll so recent-asset cards disappear from `/`).
+  - Thumbnail renders full-bleed with a status overlay chip (`running`, `failed`, `cancelled`,
+    `interrupted`) only when the version is in a meaningful non-completed state; GLB size badge
+    shown only when the main artifact is a GLB.
+  - Live status repeated inline under the asset name alongside the level/licence/category chips.
+  - “Open GLB” button under processed GLB assets, opening the served GLB in a new tab.
+  - `npm run typecheck` exit 0; `npm run lint` 0 errors on the file; `npx vitest run` 36/36;
+    `next build` 0 errors.
+
 ## Blockers / approvals needed
 
-- trellis.cpp weights (≈ 16.5 GB), ComfyUI: owner's approval before download.
+- trellis.cpp weights (≈ 16.5 GB): owner's approval before download.
 - Milestone E remaining pieces (no downloads needed; pick with the owner): first-run setup wizard, regression set and benchmarks, CI already done (KNOWN_ISSUES #13). Resource scheduling done (this session).
 - **ACE-Step is NOT installed**: no `ace-step` binary, no pipx venv, no Python package. D3 audio's
   ffmpeg/ffmpeg-audio part and D4 2D (Pillow) are verified end to end with real tools (ffmpeg on PATH,
@@ -221,6 +393,22 @@ a `python -m tools provider install <id>` job (live log on its job page), implem
 - D5 run CLI: `python -m tools asset run <id> --pipeline character-3d --param path=<mesh.glb>
   [--param target_height_m=1.8 --param max_triangles=5000]`.
 - Plan first: `python -m tools pipeline plan character-3d --param path=<mesh.glb> --json`.
+## Session 17 (2026-12-20): preview.png blank bug fixed
+
+- **Known issue: `preview.png` was always blank.** `BlenderThumbnail` (`backend/tools/core/blender.py`,
+  stage `preview` in `prop-3d` / `character-3d`) wrote a valid but fully transparent 512x512 PNG (alpha 0
+  everywhere, ~57 KB) and still reported success, so the fix is easy to miss.
+- **Root cause:** `preview_thumbnail.py` set the camera rotation to `(cam_obj.location - center)` while the
+  camera looks down its **-Z** axis; -Z then pointed *away* from the mesh, so the camera framed empty space.
+- **Fix:** `(center - cam_obj.location)` (look from camera toward the mesh) in
+  `backend/tools/core/blender_scripts/preview_thumbnail.py:34`.
+- **Regression test:** `tools.tests.test_core.RealPreviewThumbnailTest.test_preview_has_visible_pixels`
+  runs a real `prop-3d` crate and asserts the preview PNG has >5% visible (alpha>0) pixels and some
+  fully opaque ones. Fails with the inverted camera (0.0% visible), passes with the fix (~20% visible).
+  Verified: new test fails on the buggy script and passes after the fix; full suite has 2 pre-existing,
+  unrelated failures (missing `/tmp/char_in.glb` rig test; `test_only_listed_plugins_are_loaded` plugin
+  class-identity under the `-t .` discovery prefix). `npm run typecheck` passes.
+
 ## Useful facts
 
 - Reference machine: Apple M1 Pro, 16 GB, macOS 27.3, Python 3.15.3, Node 26.14.
@@ -238,3 +426,40 @@ a `python -m tools provider install <id>` job (live log on its job page), implem
 - D1 run CLI: `python -m tools asset run <id> --pipeline prop-3d-from-brief --param brief="..." 
   [--param seed=1 --param image_width=512 --param image_height=512 --param image_steps=4]`.
   Plan first: `python -m tools pipeline plan prop-3d-from-brief --param brief="..." --json`.
+
+## Session run-log template (RUNLOG-style)
+
+Modelled on `tiagozaccaro/local-ai-agent-team-game` RUNLOG.md: every session appends a block with
+wall time, session steps by tool, subagent calls, context tokens, files changed, QA evidence, and a
+Totals table across sessions. Copy this block for each session:
+
+```
+## Session N (YYYY-MM-DD): one-line summary
+
+| Metric | Value |
+|---|---|
+| Wall time (min) | N |
+| Main-session steps | N; edit N, bash N, task N, read N |
+| Subagent calls | N (name xN, name xN, ...) |
+| Context at end (main session) | N tokens |
+| Output / reasoning tokens (main session) | N / N |
+| Result | N files changed, +N / -N; commit <sha> |
+
+- **What landed:** ...
+- **QA evidence:** ... (e.g. `python -m tools qa run ...` exit 0, `benchmark --concurrency N`,
+  `pytest`/`vitest`/`tsc`/lint results)
+- **Media:** ... (screenshots, clips, GLBs)
+
+## Totals
+
+| | R1 | R2 | ... | RN | Total |
+|---|---|---|---|---|---|
+| Wall time (min) | N | N | ... | N | ~N |
+| Main-session steps | N | N | ... | N | N |
+| Subagent calls | N | N | ... | N | N |
+| Context at end | N tokens | N tokens | ... | N tokens | peak N tokens |
+| Lines changed | +N/-N | +N/-N | ... | +N/-N | ~N added |
+```
+
+Keep each block under ~60 lines; link to full evidence under `qa/out/<label>/report.json` and
+`benchmark_baseline.json` rather than pasting raw numbers here.

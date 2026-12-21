@@ -1,8 +1,139 @@
 # Changelog
 
-## Unreleased: Milestone E — previews and comparisons
+## Unreleased: session 17, 2026-12-20
+
+### Fixed
+- **`preview.png` was always blank.** The thumbnail render (`preview_thumbnail.py`) aimed the camera away
+  from the mesh, producing a fully transparent 512x512 PNG that still reported success. Now aims from the
+  camera toward the mesh; `test_core.RealPreviewThumbnailTest` guards the regression (asserts visible
+  pixels, catches the inverted camera).
+- `lib/server/paths.ts`: `resolveReadable` now allows reading the bare `source-assets` folder itself
+  (previously only `source-assets/<path>` matched), so clicking the top-level source-assets folder in the
+  Library returns its contents instead of a 403 “Not readable”. Added a vitest case in
+  `tests/security.test.ts`.
+
 
 ### Added
+- Agents screen now matches the rest of the Studio: normal header, project-scoped URLs, and a
+  standalone compose form instead of cramming it into the page header.
+  - `app/agents/page.tsx`: rewritten to use `useProjectUrl()` for `?project=` scoping; header
+    description shows conversation count; Collapse/Compose toggle for `AgentComposer` moved out of
+    `PageHeader` into its own section; thread cards show a runner chip (Claude Code / OpenCode /
+    omp / Hermes), turn count and started time; delete dialog wired to `DELETE /api/threads/<id>`;
+    unused imports removed.
+  - `app/agents/[id]/page.tsx`: summary strip under the header (agent, role, mode, turns, started
+    time; compare-group row when part of a side-by-side comparison).
+  - `components/agent-composer.tsx`: accepts a `className` prop so the list page can hide it.
+
+### Added — approval gates & multi-engine pipeline
+- `backend/tools/core/engines.py`: `Engine` dataclass (Godot / Unreal / Unity / generic), lazy registry `get()`,
+  and `engine_tail_stages()` building import check → verdict → package for any registered engine.
+- `backend/tools/core/providers/unity.py`: `unity-import` provider (`engine.import-check.unity`) — Unity Editor
+  is never downloaded; reports `not-installed` until `APOLLO_UNITY` points at the editor binary.
+- `backend/tools/core/validation.py`: `validate_unity_import` profile registered in `PROFILES`.
+- `backend/tools/core/pipeline.py`: dependency-aware skipping — when an input-producing stage is skipped
+  (engine not installed), dependent optional stages (engine-check) are skipped too instead of failing.
+- `backend/tools/core/approvals.py`: approval gate state machine (`pending` / `approved` / `rejected`),
+  `set_approval`, `approval_state`, `pending_approvals`; decisions recorded under `approvals` in
+  `version.json`.
+- `backend/tools/core/pipeline.py`: stages pause at unapproved approval gates with status
+  `awaiting-approval` (exit 0, not a failure); `asset resume` continues once every pending gate is
+  decided; `plan()` reports each gate's state to callers.
+- `backend/tools/core/pipelines.py`: `prop-3d` and `character-3d` use `engines.engine_tail_stages`;
+  `validate` has `approval="after"`, `package` has `approval="before"`; from-brief `source` has
+  `approval="after"`.
+- `backend/tools/core/cli.py`: `asset approve <id> <version> <stage> --approve|--reject [--note] [--json]`
+  and `asset approvals [--asset <id>|--all] [--version] [--json]`; awaiting-approval counts as completed.
+- `backend/tools/core/assets.py`: `Library.pending_approvals()`.
+- Frontend: `lib/studio-types.ts` gains `Approval` type plus `approval`/`approval_state` on
+  `StageState`/`PlanRow` and `awaiting-approval`/`rejected` on `VersionStatus`; new API routes
+  `POST /api/assets/[id]/approve` and `GET /api/approvals`; new `Approvals` page
+  (`app/approvals/`), `ApprovalRow` component (`components/studio/approvals.tsx`), approval chips and
+  decide buttons wired into the asset page stage timeline, and an "Approvals" entry in the sidebar.
+
+## Unreleased: session 14, 2026-12-20
+
+### Added
+- Contract and security tests:
+  - `backend/tools/tests/test_provider_contract.py`: 15 provider contract tests (kebab-case unique
+    ids, valid kinds, capability fields, licence records, `detect()` < 2 s and deterministic,
+    `assess()` consistent with install state).
+  - `backend/tools/tests/test_pipeline.py`: 21 pipeline engine tests (DAG validation, plan()
+    provider resolution and assessment, optional-skip, `--allow-remote`, run execution, output
+    checksums and parent links, resume-skip, retries vs idempotent=false, builtin stages, levels).
+  - `backend/tools/tests/test_assets.py`: 7 provenance tests (checksums re-verifiable, parent links,
+    licence worst-of combination, unknown stays unknown, version parent links on revise).
+  - `backend/tools/tests/test_security.py`: 5 plugin-loading tests (`APOLLO_PLUGINS` only loads
+    listed `module:Class` plugins; broken/malformed plugins skipped without crashing).
+  - `tests/security.test.ts`: 9 vitest cases for `resolveReadable` path confinement (rejects NUL/
+    empty, `..` traversal, absolute paths; allows docs, tools/manifests, unreal screenshots,
+    source-assets; rejects files outside allowed roots).
+
+### Fixed
+- `lib/server/paths.ts`: `resolveReadable` now allows reading the bare `source-assets` folder
+  itself (previously only `source-assets/<path>` matched), so clicking the top-level source-assets
+  folder in the Library returns its contents instead of a 403 “Not readable”. Added a vitest case
+  in `tests/security.test.ts`.
+- `components/job-view.tsx`: `projectFromUrl()` guarded `window` access (`typeof window ===
+  "undefined"`) so the job page server-renders instead of crashing with `window is not defined`
+  and falling back to client-only rendering.
+
+### Changed
+- `components/studio/asset-card.tsx`: asset card reworked on the shadcn/ui `Card` primitives —
+  top action bar with hover-revealed select checkbox (when bulk-selecting) and Delete trash can;
+  card owns its own shadcn `Dialog` confirmation (“Delete …? This cannot be undone…”) so the
+  trash works on both `/assets` (grid) and `/` (home); image status overlay chip on the
+  thumbnail (running/failed/cancelled/interrupted); size badge shown only for GLBs; live status
+  repeated inline under the asset name; “Open GLB” button under processed GLB assets.
+
+## Unreleased: session 13, 2026-12-19
+
+### Added
+- ComfyUI security hardening (SECURITY.md §5):
+  - `backend/tools/core/providers/comfyui.py`: `_enforce_hardening()` now actually enforces the
+    policy — loads pinned workflow templates from `backend/tools/core/workflows/`, rejects any
+    node whose `class_type` is not a ComfyUI built-in or a pinned custom node for that workflow,
+    and rejects model inputs that do not end in `.safetensors` or `.gguf` (no pickles).
+  - `run()` substitutes the prompt/seed into the template, POSTs the full workflow to ComfyUI's
+    `/prompt`, polls `/history/<id>` for completion, and downloads the output image.
+  - `backend/tools/core/workflows/default.json`: pinned text→image workflow template.
+  - `backend/tools/tests/test_comfyui.py`: 17 unit tests for hardening, workflow loading,
+    substitution, and detect (all pass with mocked urllib; no ComfyUI server needed).
+
+## Unreleased: session 12, 2026-12-19
+
+### Added
+- Asset deletion everywhere — CLI and UI:
+  - `asset delete <id> [--yes]` removes an asset directory and every version and artifact
+  from the library (permanent; exports copied to a game repo are untouched). Requires `--yes` when stdin
+  is not a TTY.
+  - `backend/tools/core/assets.py`: `Library.delete(asset_id)` validates the id (rejects path escape),
+    raises `AssetNotFound` when missing, then `shutil.rmtree`s the asset directory.
+  - `backend/tools/core/cli.py`: `asset delete` subcommand with `--yes` / `--json` flags.
+  - `backend/tools/tests/test_core.py`: `DeleteTest` (delete removes asset + all versions; unknown asset
+    and escaping ids raise `AssetNotFound`). Full suite 101 tests: 100 pass, 1 pre-existing environmental
+    failure (`RealCharacterRigTest` needs `/tmp/char_in.glb`), unrelated.
+  - `app/api/assets/[id]/delete/route.ts`: `DELETE` handler wrapping `asset delete --yes`.
+  - `app/assets/[id]/page.tsx`: destructive “Delete asset” button in the header (confirmation dialog, then redirect to the library).
+  - `components/studio/asset-card.tsx`: hover “Delete” button on every asset card (confirmation dialog).
+
+## Unreleased: Milestone E — first-run setup wizard
+
+### Added
+- Setup wizard at `/setup` (first-run): scans the machine via `/api/setup/scan` (hardware + provider readiness),
+  validates a game-repository root via `/api/setup/validate` (must exist and be a directory), creates the project
+  via `/api/projects`, then reports "Set up complete" and links to the assets library.
+  - `app/api/setup/scan/route.ts` and `app/api/setup/validate/route.ts`: new setup API routes.
+  - `lib/setup.ts`: pure `validateRepoRoot` (exists + is directory, `~` expansion), unit-tested in `tests/setup.test.ts`.
+  - `app/setup/page.tsx`: scan → repository → review → done wizard UI.
+  - `components/app-sidebar.tsx`: Setup entry added to the Setup group.
+  - `tests/setup.test.ts`: 6 vitest cases for `validateRepoRoot`.
+
+- Regression set: `backend/tools/tests/test_regression.py` — 2 pinned prop-3d runs (crate, barrel, procedural source, real Blender 5.3 + Godot 4.7.2) asserting completed / exported / validation-pass / manifest sha, with a per-run timing baseline in `test_regression.baseline.json` (2× baseline flags a regression). Skipped when Blender/Godot absent.
+- Benchmark command: `python -m tools benchmark run <pipeline>` runs a pipeline once in a temp library and records wall time + peak child RSS, appended to `benchmark_baseline.json`. Measured runs (crate, barrel prop-3d) added to `docs/RESEARCH/HARDWARE.md` §4.
+- Upgrade guidance: `python -m tools upgrade check` compares installed tool versions against `docs/DEVELOPMENT.md` §1 minimums.
+- Install contract: `trellis-cpp`, `ace-step`, `comfyui`, `meshy` expose `install_hint` + `install()`. `trellis-cpp`/`ace-step`/`comfyui` refuse to download (user installs externally); `meshy` is online-only — nothing to install locally, just set `MESHY_API_KEY` and opt in per run.
+
 - Asset page gains a **Compare** tab: `VersionCompare` component (`components/studio/version-compare.tsx`) shows any two processed versions of an asset side by side, each with its GLB viewer, file size and stage/provider line, driven by two version pickers. Tab is fetched on demand (full version records via `/api/assets/<id>/versions/<version>`).
   - `app/assets/[id]/page.tsx`: `Compare` tab wired into the existing Tabs; controlled tab state; version records loaded on first open of the compare tab.
 - Jobs list page (`app/jobs/page.tsx`) now shows each queued heavy job's place in line ("number N in line"), matching the header's running/waiting count. Heavy work still runs one job at a time.

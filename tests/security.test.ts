@@ -9,14 +9,23 @@ import { resolveReadable } from "@/lib/server/paths";
 
 const origRoot = process.env.STUDIO_REPO_ROOT;
 let tmpRoot: string;
+let srcAssetsRoot: string;
+let createdSrcAssets = false;
 
 beforeEach(() => {
   tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "apollo-sec-XXXXXX"));
   process.env.STUDIO_REPO_ROOT = tmpRoot;
+  // sourceAssetsDir resolves via tools/config/project.json → ~/apollo/source-assets;
+  // create it so the bare-root case is deterministic on any machine. Never remove a
+  // folder that already existed (it may hold real data on the user's machine).
+  srcAssetsRoot = path.join(os.homedir(), "apollo", "source-assets");
+  createdSrcAssets = !fs.existsSync(srcAssetsRoot);
+  if (createdSrcAssets) fs.mkdirSync(srcAssetsRoot, { recursive: true });
 });
 
 afterEach(() => {
   fs.rmSync(tmpRoot, { recursive: true, force: true });
+  if (createdSrcAssets) fs.rmSync(srcAssetsRoot, { recursive: true, force: true });
   process.env.STUDIO_REPO_ROOT = origRoot ?? "";
 });
 

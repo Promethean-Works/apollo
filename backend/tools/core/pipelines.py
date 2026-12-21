@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import random
 import shutil
 from pathlib import Path
 
@@ -200,7 +201,12 @@ def _prop3d_stages(p: dict) -> list[Stage]:
     height = float(p["target_height_m"]) if p.get("target_height_m") else None
     budget = int(p.get("max_triangles") or 20000)
     name = slug(p.get("name") or "prop").replace("-", "_")
-    src_params: dict = {"seed": int(p.get("seed") or 1)}
+    seed = p.get("seed")
+    if seed is None:
+        seed = random.randrange(2 ** 31)
+        p["seed"] = seed  # record so the run is reproducible via the manifest
+    seed = int(seed)
+    src_params: dict = {"seed": seed}
     src_inputs: dict = {}
     stages: list[Stage] = []
     if source == "procedural":
@@ -228,7 +234,11 @@ def _prop3d_stages(p: dict) -> list[Stage]:
 def _prop3d_from_brief_stages(p: dict) -> list[Stage]:
     """brief -> concept image (mflux FLUX.2 Klein) -> cutout (BiRefNet) -> prop-3d tail."""
     name = slug(p.get("name") or "prop").replace("-", "_")
-    seed = int(p.get("seed") or 1)
+    seed = p.get("seed")
+    if seed is None:
+        seed = random.randrange(2 ** 31)
+        p["seed"] = seed
+    seed = int(seed)
     width = int(p.get("image_width") or 512)
     height = int(p.get("image_height") or 512)
     steps = int(p.get("image_steps") or 4)

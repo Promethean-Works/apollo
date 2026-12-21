@@ -1,6 +1,5 @@
 # Changelog
 
-<<<<<<< HEAD
 ## Unreleased: session 17, 2026-12-20
 
 ### Fixed
@@ -90,11 +89,6 @@
 ## Unreleased: session 13, 2026-12-19
 
 ### Added
-=======
-## Unreleased: session 13, 2026-12-19
-
-### Added
->>>>>>> feat/comfyui-hardening
 - ComfyUI security hardening (SECURITY.md §5):
   - `backend/tools/core/providers/comfyui.py`: `_enforce_hardening()` now actually enforces the
     policy — loads pinned workflow templates from `backend/tools/core/workflows/`, rejects any

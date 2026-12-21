@@ -58,8 +58,6 @@ class ParamSpec:
     help: str = ""
     required: bool = False
     show_when: dict[str, list[str]] | None = None   # {"source": ["image"]}
-    stage: str | None = None      # stage id this param belongs to (provider-scoped options)
-    provider: str | None = None   # provider id this param is specific to; null = any provider for the stage
 
 
 @dataclass
@@ -131,7 +129,7 @@ def plan(pipeline: Pipeline, params: dict, registry: Registry, allow_remote: boo
     for s in stages:
         row: dict[str, Any] = {"id": s.id, "title": s.title or s.id, "capability": s.capability,
                                "params": s.params, "inputs": s.inputs, "optional": s.optional, "marks": s.marks,
-                               "approval": s.approval, "cost": "free", "timeout_s": s.timeout_s}
+                               "approval": s.approval}
         if s.approval:
             row["approval_state"] = by_stage.get(s.id, {}).get("state", "pending")
         else:
@@ -154,8 +152,7 @@ def plan(pipeline: Pipeline, params: dict, registry: Registry, allow_remote: boo
                 a = assess(prov, hw, status)
                 row.update(provider=prov.id, provider_name=prov.name, provider_version=status.version,
                            assessment={"level": a.level, "reasons": a.reasons},
-                           licences=[lic.to_dict() for lic in prov.licences], remote=prov.remote,
-                           cost=prov.requirements.cost)
+                           licences=[lic.to_dict() for lic in prov.licences], remote=prov.remote)
                 usable = a.level in (SUITABLE, REDUCED) or (a.level == EXTERNAL and allow_remote)
                 if not usable:
                     msg = f"{s.id}: {prov.name} is {a.level}" + (f" ({'; '.join(a.reasons)})" if a.reasons else "")

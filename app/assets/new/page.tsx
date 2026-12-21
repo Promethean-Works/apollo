@@ -16,8 +16,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { usePoll } from "@/hooks/use-poll";
 import { useProjectUrl } from "@/hooks/use-project-url";
 import type { AssetDetail, PipelineInfo, PlanRow, VersionRecord } from "@/lib/studio-types";
-import { LicenceBadge } from "@/components/studio/badges";
-import { worstLicenceClassification } from "@/lib/utils";
 
 const CATEGORIES = ["prop", "environment", "character", "sprite", "texture", "ui", "audio", "music", "vfx", "other"];
 
@@ -46,7 +44,6 @@ export default function NewAssetPage() {
   const [brief, setBrief] = useState("");
   const [pipelineId, setPipelineId] = useState("prop-3d");
   const [edits, setEdits] = useState<ParamValues>({});
-  const [sourceProvider, setSourceProvider] = useState<string | null>(null);
   const [plan, setPlan] = useState<{ ok: boolean; plan?: PlanRow[]; error?: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const pipeline = useMemo(() => pipelines?.find((p) => p.id === pipelineId), [pipelines, pipelineId]);
@@ -180,25 +177,7 @@ export default function NewAssetPage() {
                   </span>
                 ))}
               </div>
-              {effectivePipeline && (
-                <>
-                  {effectivePipeline.params.some((p) => p.name === "provider.source") && (
-                    <div className="grid gap-1.5 sm:col-span-2">
-                      <Label>Image-to-3D provider</Label>
-                      <Select value={sourceProvider ?? ""} onValueChange={setSourceProvider}>
-                        <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
-                        <SelectContent>
-                          {effectivePipeline.params.filter((p) => p.name === "provider.source").flatMap((p) => p.choices ?? []).map((c) => (
-                            <SelectItem key={c} value={c}>{c === "meshy" ? "Meshy (remote, paid)" : "Pixal3D (local via AssetFurnace)"}</SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      {sourceProvider === "meshy" && <p className="text-xs text-violet-300">Meshy uploads your image to a remote service and costs credits per generation.</p>}
-                    </div>
-                  )}
-                  <ParamForm params={effectivePipeline.params} values={runValues} onChange={setEdits} providerByStage={sourceProvider ? { source: sourceProvider } : undefined} />
-                </>
-              )}
+              {effectivePipeline && <ParamForm params={effectivePipeline.params} values={runValues} onChange={setEdits} />}
             </CardContent>
           </Card>
         </div>
@@ -218,25 +197,6 @@ export default function NewAssetPage() {
               {plan?.plan && <StageTimeline plan={plan.plan} />}
               {plan?.plan?.some((r) => r.remote) && (
                 <p className="text-xs text-violet-300">This plan uses a remote service: your inputs would leave this machine.</p>
-              )}
-              {plan?.plan && (
-                <>
-                  <div className="rounded-md border p-2 text-xs">
-                    <div className="flex items-center gap-1.5 mb-0.5">
-                      <span className="font-medium">Output rights</span>
-                      <LicenceBadge classification={worstLicenceClassification(plan.plan.flatMap((r) => (r.licences ?? []).map((l) => ({ classification: l.classification }))))} />
-                    </div>
-                    {worstLicenceClassification(plan.plan.flatMap((r) => (r.licences ?? []).map((l) => ({ classification: l.classification })))) !== "commercial-clear" && (
-                      <p className="text-muted-foreground">Most restrictive component is {worstLicenceClassification(plan.plan.flatMap((r) => (r.licences ?? []).map((l) => ({ classification: l.classification }))))}. Paid tiers may clear commercial use — check before you run.</p>
-                    )}
-                  </div>
-                  {plan?.plan.some((r) => r.cost && r.cost !== "free") && (
-                    <p className="text-xs text-violet-300">Paid stages: {plan.plan.filter((r) => r.cost && r.cost !== "free").map((r) => r.title).join(", ")}.</p>
-                  )}
-                  <p className="text-xs font-medium text-muted-foreground">
-                    Estimate: {Math.round(plan.plan.filter((r) => r.timeout_s).reduce((t, r) => t + (r.timeout_s ?? 0), 0) / 60)} min max
-                  </p>
-                </>
               )}
               <Button onClick={start} disabled={busy || !effectivePipeline || !!blocked || (!reviseId && !name.trim())}>
                 {busy ? <Loader2 className="animate-spin" /> : <Play />} {reviseId ? "Run the new version" : "Create and run"}

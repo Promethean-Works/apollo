@@ -1,4 +1,4 @@
-# Apollo website — detailed documentation
+# Apollo website
 
 Static site (plain HTML and CSS, no build step, no dependencies). Open `index.html`, or serve the folder:
 
@@ -11,11 +11,10 @@ Styled like the shared Promethean Works sites (Libre Baskerville headings, Greek
 | File | Purpose |
 | --- | --- |
 | `index.html` | Landing page: what it does, how it works, get started, stack, FAQ, support |
-| `docs.html` | Detailed documentation: setup, configuration, pipelines, agents, multi-project, security, troubleshooting |
 | `style.css` | Shared styles |
 | `copy.js` | Adds copy buttons to install commands (`.cmd`) |
 | `star.js` | Fills GitHub star counts |
-| `assets/` | Font and screenshots |
+| `assets/` | Font |
 
 Preview it with `python3 -m http.server 8421` in this folder, then open <http://localhost:8421>.
 

@@ -48,8 +48,12 @@ jobs:
         with:
           python-version: '3.11'
 
+      - name: Install Python dependencies
+        run: python3 -m pip install Pillow
+
       - name: Unit tests (Python)
         working-directory: backend
         env:
           PYTHONPATH: .
+          STUDIO_REPO_ROOT: ${{ github.workspace }}
         run: python3 -m unittest discover -s tools/tests -t .

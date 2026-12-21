@@ -119,7 +119,8 @@ class Provider(abc.ABC):
         status = self.detect()
         if status.installed:
             return status
-        raise NotImplementedError(f"{self.id} cannot be installed from Apollo: {self.install_hint or "see the provider's homepage"}")
+        hint = self.install_hint or "see the provider's homepage"
+        raise NotImplementedError(f"{self.id} cannot be installed from Apollo: {hint}")
 
     def capability(self, cap_id: str) -> Capability | None:
         return next((c for c in self.capabilities if c.id == cap_id), None)

@@ -167,10 +167,11 @@ class PlanTest(unittest.TestCase):
             plan(pipeline, {}, self.reg)
 
     def test_plan_assessment_recorded(self):
+        reg = fresh_registry(FakeProvider(pid="mock-proc", capability_id="mesh.generate.procedural"))
         pipeline = Pipeline(id="p", title="t", category="c", description="d",
                             params=[], main_artifact="x:y",
                             build=lambda params: [stage("mesh.generate.procedural", "source")])
-        stages, rows = plan(pipeline, {}, self.reg)
+        stages, rows = plan(pipeline, {}, reg)
         self.assertIn("assessment", rows[0])
         self.assertIn("level", rows[0]["assessment"])
 

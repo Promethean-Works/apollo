@@ -1,7 +1,8 @@
 "use client";
 
-import { FolderOutput, GitBranch, Loader2, RotateCcw, Trash2 } from "lucide-react";
+import { Box, FolderOutput, GitBranch, Loader2, RotateCcw, Trash2 } from "lucide-react";
 import Link from "next/link";
+import Image from "next/image";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -137,16 +138,20 @@ export default function AssetPage() {
         <Card className="h-fit">
           <CardHeader><CardTitle className="text-sm">Versions</CardTitle></CardHeader>
           <CardContent className="grid gap-1">
-            {[...asset.versions_detail].reverse().map((v) => (
-              <button key={v.version} type="button" onClick={() => setPicked(v.version)}
-                className={cn("grid gap-1 rounded-md px-2 py-1.5 text-left hover:bg-accent", v.version === version && "bg-accent")}>
-                <span className="flex items-center gap-2 text-sm font-medium">{v.version}{v.parent && <span className="text-xs text-muted-foreground">from {v.parent}</span>}</span>
-                <span className="flex flex-wrap gap-1"><LevelBadge level={v.level} />
-                  {v.interrupted ? <RunStatus status={"interrupted"} />
-                    : (v.status === "running" || v.status === "interrupted") ? <RunStatus status={"interrupted"} />
-                    : v.status !== "completed" && <RunStatus status={v.status} />}</span>
-              </button>
-            ))}
+            {[...asset.versions_detail].reverse().map((v) => {
+              const thumb = v.thumbnail?.kind === "image.png" ? url(libraryUrl(id, v.version, v.thumbnail.path)) : null;
+              return (
+                <button key={v.version} type="button" onClick={() => setPicked(v.version)}
+                  className={cn("grid grid-cols-[40px_1fr] items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-accent", v.version === version && "bg-accent")}>
+                  {thumb ? <Image src={thumb} alt="" className="size-8 rounded-sm object-cover border border-border/60" fill={false} width={40} height={40} /> : <Box className="size-8 rounded-sm flex items-center justify-center border border-border/60 text-[10px] text-muted-foreground" />}
+                  <span className="flex items-center gap-2 text-sm font-medium">{v.version}{v.parent && <span className="text-xs text-muted-foreground">from {v.parent}</span>}</span>
+                  <span className="flex flex-wrap gap-1"><LevelBadge level={v.level} />
+                    {v.interrupted ? <RunStatus status={"interrupted"} />
+                      : (v.status === "running" || v.status === "interrupted") ? <RunStatus status={"interrupted"} />
+                      : v.status !== "completed" && <RunStatus status={v.status} />}</span>
+                </button>
+              );
+            })}
             {asset.versions_detail.length === 0 && <p className="text-sm text-muted-foreground">No versions yet.</p>}
           </CardContent>
         </Card>
@@ -178,6 +183,15 @@ export default function AssetPage() {
                     {main && <CardDescription className="font-mono text-xs">{main.path} · {formatBytes(main.bytes)}</CardDescription>}</CardHeader>
                   <CardContent className="grid gap-3">
                     {mainUrl ? <ModelView src={mainUrl} className="aspect-square" /> : <div className="checker aspect-square rounded-lg" />}
+                    {mainUrl && (
+                      <div className="grid gap-2 text-xs">
+                        <p className="font-medium text-muted-foreground">Refine this result</p>
+                        <div className="flex gap-2">
+                          <Button size="sm" asChild><Link href={url(`/assets/new?asset=${id}&from=${version}`)}><RotateCcw /> New version</Link></Button>
+                          {canResume && <Button size="sm" variant="outline" onClick={resume}><RotateCcw /> Resume {version}</Button>}
+                        </div>
+                      </div>
+                    )}
                     {sourceArt && main && sourceArt.path !== main.path && (
                       <details className="text-xs text-muted-foreground">
                         <summary className="cursor-pointer">Compare with the raw source</summary>

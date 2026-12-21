@@ -35,6 +35,8 @@ export type ParamSpec = {
   name: string; label: string; kind: "text" | "number" | "choice" | "file" | "bool" | "textarea";
   default: string | number | boolean | null; choices: string[] | null; help: string; required: boolean;
   show_when: Record<string, string[]> | null;
+  stage: string | null;
+  provider: string | null;
 };
 
 export type PipelineInfo = { id: string; title: string; category: string; description: string; params: ParamSpec[]; main_artifact: string };
@@ -43,8 +45,10 @@ export type PlanRow = {
   id: string; title: string; capability: string | null; provider?: string; provider_name?: string; provider_version?: string | null;
   assessment?: { level: AssessmentLevel; reasons: string[] }; optional: boolean; marks: Level | null; skip_reason?: string;
   licences?: LicenceRecord[]; remote?: boolean;
-  approval: "before" | "after" | null;     // this stage is a human approval gate
-  approval_state?: "pending" | "approved" | "rejected" | null;  // resolved at plan/run time
+  cost: string;
+  timeout_s: number | null;
+  approval: "before" | "after" | null;
+  approval_state?: "pending" | "approved" | "rejected" | null;
 };
 
 export type Artifact = {
@@ -90,7 +94,7 @@ export type AssetSummary = {
 
 export type AssetDetail = AssetSummary & {
   dir: string;
-  versions_detail: { version: string; parent: string | null; pipeline: string; status: VersionStatus; interrupted?: boolean; level: Level; created_at: string; ended_at: string | null; error: string | null; exported?: boolean }[];
+  versions_detail: { version: string; parent: string | null; pipeline: string; status: VersionStatus; interrupted?: boolean; level: Level; created_at: string; ended_at: string | null; error: string | null; exported?: boolean; thumbnail?: Artifact | null }[];
 };
 
 /** The URL of a file in one asset version (served from the library the Python tools use). */

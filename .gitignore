@@ -49,3 +49,6 @@ __pycache__/
 
 # Per-project jobs, threads and decisions (local only)
 /userdata/
+
+# QA runtime outputs (screenshots + report.json), not source
+/backend/qa/out/

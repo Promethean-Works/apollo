@@ -220,13 +220,14 @@ def default_registry() -> Registry:
     from tools.core.providers.ace_step import AceStep
     from tools.core.providers.ffmpeg_audio import FfmpegAudio
     from tools.core.providers.unreal import UnrealImport
+    from tools.core.providers.unity import UnityImport
     from tools.core.plugins import load_plugins
 
     reg = Registry()
     providers = [FileImport(), BlenderProcedural(), Pixal3D(), BlenderThumbnail(), BlenderProcessor(),
                  GltfInspector(), GodotImport(), Kiln3D(), Pagan(), Segan(), MfluxFlux2(), BirefNet(),
                  BlenderRigify(), TrellisCpp(), TwoD(), AceStep(), FfmpegAudio(),
-                 UnrealImport(), ComfyUI(), Meshy()]
+                 UnrealImport(), UnityImport(), ComfyUI(), Meshy()]
     providers[2].generative_ai = True  # Pixal3D generates output from a model
     providers[-10].generative_ai = True  # MFLUX FLUX.2 generates output from a model
     for p in providers:

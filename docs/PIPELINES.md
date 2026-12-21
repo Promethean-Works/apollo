@@ -66,7 +66,7 @@ source ──► inspect-raw ──► process ──► validate ─┐
   procedural / from-image /                       │ approve (after)
   import)                                         ▼
                                                 engine-check ──► package ─┐
-                                        (Godot / Unreal import          │ approve (before)
+                                        (Godot / Unreal / Unity import          │ approve (before)
                                          + load check)                  ▼
                                                                     exported
 ```
@@ -77,10 +77,10 @@ source ──► inspect-raw ──► process ──► validate ─┐
 | `inspect-raw` | `mesh.inspect` | `gltf-inspect` | records the raw state for comparison |
 | `process` | `mesh.process` | `blender-process` | apply transforms, join, merge by distance, consistent normals, remove loose geometry, decimate to budget, UVs if missing, scale to target height, origin at bottom centre |
 | `validate` | (engine-internal) | `prop-3d` profile | see `docs/ASSET_QUALITY.md`; error-severity failures fail the run; `approval="after"` |
-| `engine-check` | `engine.import-check.godot` | `godot-import` | headless import into a scratch project + GDScript load check. Optional if Godot is not installed (recorded as skipped, level stays `validated`) |
-| `package` | (engine-internal) | — | writes `exports/godot/vNNNN/`; `approval="before"` |
+| `engine-check` | `engine.import-check.<engine>` | `<engine>-import` | headless import check for the chosen engine (Godot, Unreal or Unity). Optional if the engine is not installed (recorded as skipped, level stays `validated`) |
+| `package` | (engine-internal) | — | writes `exports/<engine>/vNNNN/`; `approval="before"` |
 
-Parameters: `name`, `target_height_m`, `max_triangles` (default 20,000), `engine` (`godot`),
+Parameters: `name`, `target_height_m`, `max_triangles` (default 20,000), `engine` (`godot`, `unreal`, `unity` or `generic`),
 `seed`, plus source-specific (`recipe`; `image`; `path`, `licence`).
 
 ### Package layout (Godot)

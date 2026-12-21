@@ -548,7 +548,7 @@ class EngineTest(unittest.TestCase):
                     Stage("package", builtin=_package, title="Package", marks="exported", params={"main": "make:out"})]
         pipe = Pipeline("prop-3d-unreal", "Prop (unreal)", "prop", "test",
                         [ParamSpec("seed", "Seed"), ParamSpec("engine", "Engine", "choice", "unreal",
-                                   ("godot", "unreal", "generic"))], build, "make:out")
+                                   ("godot", "unreal", "unity", "generic"))], build, "make:out")
         reg = Registry()
         reg.register(FakeProvider("fake-maker", "test.make", behaviour=lambda ctx: None))
         reg.register(UnrealFake())

@@ -116,6 +116,8 @@ provider's import report into a validation report, and whether a missing import-
   scratch project, then a GDScript that loads the scene and reports meshes and bounds).
 - **Unreal Engine 5** (second): GLB through Interchange or FBX; import checks through the editor's
   Python/commandlets. Provider detection exists in design only; see `docs/ROADMAP.md`.
+- **Unity 6**: GLB through headless Unity batch mode (`-batchmode -quit -nographics` with an editor
+  import script). Provider detection exists in design only; set `APOLLO_UNITY` to the editor binary.
 - **Generic**: plain GLB export, no engine import check, just package with a manifest.
 
 The pipeline tail (import check → verdict → package) is built by `engines.engine_tail_stages()`, so the same

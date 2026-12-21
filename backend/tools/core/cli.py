@@ -55,7 +55,7 @@ def add_parsers(subparsers) -> None:
     an = asub.add_parser("new", help="Create an asset")
     an.add_argument("name")
     an.add_argument("--category", default="prop")
-    an.add_argument("--engine", default="godot", choices=("godot", "unreal", "generic"))
+    an.add_argument("--engine", default="godot", choices=("godot", "unreal", "unity", "generic"))
     an.add_argument("--brief", default="")
     an.add_argument("--json", action="store_true")
     al = asub.add_parser("list", help="Every asset with its latest version")

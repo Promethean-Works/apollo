@@ -64,6 +64,17 @@ def unreal_engine() -> Engine:
     )
 
 
+def unity_engine() -> Engine:
+    from tools.core.pipelines import _unity_verdict
+
+    return Engine(
+        id="unity",
+        name="Unity 6",
+        import_capability="engine.import-check.unity",
+        verdict=_unity_verdict,
+    )
+
+
 def generic_engine() -> Engine:
     """Plain GLB export: no engine import check, just package with a manifest."""
     return Engine(id="generic", name="Generic GLB", import_capability=None, verdict=None)
@@ -78,6 +89,7 @@ def _build() -> dict[str, Engine]:
     return {
         "godot": godot_engine(),
         "unreal": unreal_engine(),
+        "unity": unity_engine(),
         "generic": generic_engine(),
     }
 

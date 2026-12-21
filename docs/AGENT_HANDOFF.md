@@ -4,16 +4,21 @@ Last updated: 2026-12-20, end of session 18 (Claude Code).
 
 ## Current state
 
-## Session 18 (2026-12-20): Approval gates & multi-engine pipeline
+## Session 18 (2026-12-21): Approval gates & multi-engine pipeline (+ Unity)
 
 - **Backend:** `backend/tools/core/engines.py` (`Engine` dataclass, lazy registry `get()`,
-  `engine_tail_stages()` building import check → verdict → package) and
-  `backend/tools/core/approvals.py` (gate state machine `pending / approved / rejected`,
-  `set_approval`/`approval_state`/`pending_approvals`). `pipeline.py` `run()` pauses at unapproved
-  gates with status `awaiting-approval` (exit 0, not a failure); `asset resume` continues once every
-  pending gate is decided; `plan()` reports each gate's state. `pipelines.py` reworks `prop-3d` and
-  `character-3d` to use `engines.engine_tail_stages`; `validate` has `approval="after"`, `package`
-  has `approval="before"`; from-brief `source` has `approval="after"`.
+  `engine_tail_stages()` building import check → verdict → package) now includes **Unity 6**
+  alongside Godot/Unreal/generic; `backend/tools/core/providers/unity.py` (`unity-import`,
+  `engine.import-check.unity`) and `backend/tools/core/validation.py`
+  `validate_unity_import` added. `backend/tools/core/approvals.py` (gate state machine
+  `pending / approved / rejected`, `set_approval`/`approval_state`/`pending_approvals`).
+  `pipeline.py` `run()` pauses at unapproved gates with status `awaiting-approval` (exit 0, not
+  a failure); `asset resume` continues once every pending gate is decided; `plan()` reports
+  each gate's state. Dependency-aware skipping: when an input-producing stage is skipped
+  (engine not installed), dependent optional stages (engine-check) are skipped too instead of
+  failing. `pipelines.py` reworks `prop-3d` and `character-3d` to use `engines.engine_tail_stages`;
+  `validate` has `approval="after"`, `package` has `approval="before"`; from-brief `source` has
+  `approval="after"`.
 - **CLI:** `asset approve <id> <version> <stage> --approve|--reject [--note] [--json]` and
   `asset approvals [--asset <id>|--all] [--version] [--json]`; awaiting-approval counts as completed
   (exit 0).
@@ -23,9 +28,11 @@ Last updated: 2026-12-20, end of session 18 (Claude Code).
   `ApprovalRow` component (`components/studio/approvals.tsx`), approval chips + decide buttons wired
   into the asset page stage timeline, and an "Approvals" entry (with pending count badge) in the
   sidebar.
-- **Verification:** Python `test_core` + `test_regression` 51/52 OK (single failure is pre-existing
-  environmental `RealCharacterRigTest` needs `/tmp/char_in.glb`); `tsc --noEmit` exit 0; ESLint 0
-  errors on touched files; `npx vitest run` 37/37.
+- **Verification:** Python `test_core` + `test_regression` + provider/assets/security/pipeline
+  suites 99/100 OK (single failure is pre-existing environmental `RealCharacterRigTest` needs
+  `/tmp/char_in.glb`); Unity engine tail verified end-to-end (engine-import + engine-check
+  skipped when Unity absent, package → `exported: True`); `tsc --noEmit` exit 0; ESLint 0
+  errors on touched files; `npx vitest run` 37/37; `npx next build` exit 0.
 
 ## Next steps
 

@@ -7,6 +7,11 @@
   from the mesh, producing a fully transparent 512x512 PNG that still reported success. Now aims from the
   camera toward the mesh; `test_core.RealPreviewThumbnailTest` guards the regression (asserts visible
   pixels, catches the inverted camera).
+- `lib/server/paths.ts`: `resolveReadable` now allows reading the bare `source-assets` folder itself
+  (previously only `source-assets/<path>` matched), so clicking the top-level source-assets folder in the
+  Library returns its contents instead of a 403 “Not readable”. Added a vitest case in
+  `tests/security.test.ts`.
+
 
 ### Added
 - Agents screen now matches the rest of the Studio: normal header, project-scoped URLs, and a
@@ -21,8 +26,13 @@
   - `components/agent-composer.tsx`: accepts a `className` prop so the list page can hide it.
 
 ### Added — approval gates & multi-engine pipeline
-- `backend/tools/core/engines.py`: `Engine` dataclass (Godot / Unreal / generic), lazy registry `get()`,
+- `backend/tools/core/engines.py`: `Engine` dataclass (Godot / Unreal / Unity / generic), lazy registry `get()`,
   and `engine_tail_stages()` building import check → verdict → package for any registered engine.
+- `backend/tools/core/providers/unity.py`: `unity-import` provider (`engine.import-check.unity`) — Unity Editor
+  is never downloaded; reports `not-installed` until `APOLLO_UNITY` points at the editor binary.
+- `backend/tools/core/validation.py`: `validate_unity_import` profile registered in `PROFILES`.
+- `backend/tools/core/pipeline.py`: dependency-aware skipping — when an input-producing stage is skipped
+  (engine not installed), dependent optional stages (engine-check) are skipped too instead of failing.
 - `backend/tools/core/approvals.py`: approval gate state machine (`pending` / `approved` / `rejected`),
   `set_approval`, `approval_state`, `pending_approvals`; decisions recorded under `approvals` in
   `version.json`.

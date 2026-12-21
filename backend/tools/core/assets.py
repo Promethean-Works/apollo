@@ -17,7 +17,7 @@ from tools.core.storage import _pid_alive, new_id, now, read_json, write_json
 ASSET_SCHEMA = "apollo.asset/1"
 VERSION_SCHEMA = "apollo.version/1"
 CATEGORIES = ("prop", "environment", "character", "sprite", "texture", "ui", "audio", "music", "vfx", "other")
-ENGINES = ("godot", "unreal", "generic")
+ENGINES = ("godot", "unreal", "unity", "generic")
 LEVELS = ("draft", "generated", "processed", "validated", "engine-verified", "exported")
 
 

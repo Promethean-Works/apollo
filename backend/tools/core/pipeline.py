@@ -303,6 +303,24 @@ def run(library: Library, asset_id: str, version: str, pipeline: Pipeline, regis
                 log(f"• {stage.id}: skipped ({row['skip_reason']})")
                 continue
 
+            # If an input-producing stage was skipped (e.g. an engine import check
+            # whose engine is not installed), this stage cannot run. Optional stages
+            # are skipped too; non-optional stages fail.
+            unready = [src for src in (ref.split(":", 1)[0] for ref in stage.inputs.values())
+                       if record["stages"].get(src, {}).get("status") == "skipped"]
+            if unready:
+                if stage.optional:
+                    st.update(status="skipped", reason="inputs not ready: " + ", ".join(sorted(unready)),
+                              ended_at=now())
+                    state.save()
+                    log(f"• {stage.id}: skipped (inputs not ready: {', '.join(sorted(unready))})")
+                    continue
+                st.update(status="failed", ended_at=now(),
+                          error="inputs not ready: " + ", ".join(sorted(unready)))
+                state.save()
+                failed = f"{stage.id}: inputs not ready"
+                break
+
             # Approval gate before running the stage.
             if stage.approval == "before":
                 _ensure_gate(record, stage)

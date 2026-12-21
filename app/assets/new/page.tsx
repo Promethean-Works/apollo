@@ -103,6 +103,9 @@ export default function NewAssetPage() {
         id = body.id as string;
       }
       const params = Object.fromEntries(effectivePipeline.params.filter((p) => visible(p, runValues)).map((p) => [p.name, runValues[p.name]]));
+      // The asset brief (kept with the asset) drives the concept stage; it is not a declared
+      // param on prop-3d-from-brief, so inject it here instead of duplicating a second "Brief" input.
+      if (effectivePipeline.id === "prop-3d-from-brief" && brief) params.brief = brief;
       const res = await fetch(url(`/api/assets/${id}/run`), { method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ pipeline: effectivePipeline.id, params, fromVersion: fromVersion ?? undefined }) });
       const job = await res.json();

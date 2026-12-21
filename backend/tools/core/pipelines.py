@@ -61,7 +61,7 @@ def _engine_report_path(ctx: StageContext) -> Path:
     The engine tail stages wire it under ``"engine"``; hand-built stages in
     tests may use ``"godot"`` or ``"unreal"``. Accept all of them.
     """
-    return ctx.inputs.get("engine") or ctx.inputs.get("godot") or ctx.inputs.get("unreal")
+    return ctx.inputs.get("engine") or ctx.inputs.get("godot") or ctx.inputs.get("unreal") or ctx.inputs.get("unity")
 
 
 def _godot_verdict(state: RunState, ctx: StageContext) -> StageOutput:
@@ -87,6 +87,18 @@ def _unreal_verdict(state: RunState, ctx: StageContext) -> StageOutput:
                                          "report": out.relative_to(state.version_dir).as_posix()}
     if not report.passed:
         raise StageFailed("Unreal check failed: " + "; ".join(c.label for c in report.checks if c.severity == "error" and c.status == "fail"))
+    return StageOutput({"report": out}, kinds={"report": "report.json"}, metadata=data["counts"])
+
+
+def _unity_verdict(state: RunState, ctx: StageContext) -> StageOutput:
+    raw = read_json(_engine_report_path(ctx))
+    report = validation.validate_unity_import(raw)
+    out = ctx.work_dir / "engine-validation.json"
+    data = validation.write(report, out)
+    state.record["engine_validation"] = {"engine": "unity", "passed": data["passed"], "counts": data["counts"],
+                                         "report": out.relative_to(state.version_dir).as_posix()}
+    if not report.passed:
+        raise StageFailed("Unity check failed: " + "; ".join(c.label for c in report.checks if c.severity == "error" and c.status == "fail"))
     return StageOutput({"report": out}, kinds={"report": "report.json"}, metadata=data["counts"])
 
 
@@ -173,7 +185,7 @@ def _prop3d_tail_stages(p: dict, mesh_name: str = "mesh", start_from: str = "sou
     ]
     stages += engines.engine_tail_stages(
         engine, p, f"process:{mesh_name}",
-        timeout_s=900 if engine.id in ("godot", "unreal") else None,
+        timeout_s=900 if engine.id in ("godot", "unreal", "unity") else None,
         engine_marks="engine-verified",
         approval_before_package=True,
     )
@@ -270,7 +282,6 @@ PROP_3D_FROM_BRIEF = Pipeline(
     description="A prop from nothing but a brief: generate a concept image with MFLUX FLUX.2 Klein, "
                 "remove the background with BiRefNet, then build and package it through prop-3d.",
     params=[
-        ParamSpec("brief", "Brief", "text", "", help="What the prop looks like"),
         ParamSpec("seed", "Seed", "number", 1),
         ParamSpec("image_width", "Concept width (px)", "number", 512),
         ParamSpec("image_height", "Concept height (px)", "number", 512),
@@ -280,7 +291,7 @@ PROP_3D_FROM_BRIEF = Pipeline(
         ParamSpec("target_height_m", "Height (m)", "number", 1.0, help="scaled to this; leave empty to keep"),
         ParamSpec("max_triangles", "Triangle budget", "number", 20000),
         ParamSpec("max_texture_px", "Max texture size (px)", "number", 2048),
-        ParamSpec("engine", "Engine", "choice", "godot", ("godot", "unreal", "generic")),
+        ParamSpec("engine", "Engine", "choice", "godot", ("godot", "unreal", "unity", "generic")),
     ],
     build=_prop3d_from_brief_stages, main_artifact="process:mesh")
 
@@ -311,7 +322,7 @@ def _character_3d_stages(p: dict) -> list[Stage]:
     engine = engines.get(p.get("engine") or "godot")
     stages += engines.engine_tail_stages(
         engine, p, "rig:mesh",
-        timeout_s=900 if engine.id in ("godot", "unreal") else None,
+        timeout_s=900 if engine.id in ("godot", "unreal", "unity") else None,
         engine_marks="engine-verified",
         approval_before_package=True,
     )
@@ -332,7 +343,7 @@ CHARACTER_3D = Pipeline(
         ParamSpec("target_height_m", "Height (m)", "number", 1.8, help="scaled to this; leave empty to keep"),
         ParamSpec("max_triangles", "Triangle budget", "number", 20000),
         ParamSpec("max_texture_px", "Max texture size (px)", "number", 2048),
-        ParamSpec("engine", "Engine", "choice", "godot", ("godot", "unreal", "generic")),
+        ParamSpec("engine", "Engine", "choice", "godot", ("godot", "unreal", "unity", "generic")),
     ],
     build=_character_3d_stages, main_artifact="rig:mesh")
 

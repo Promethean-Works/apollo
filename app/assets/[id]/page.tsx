@@ -1,8 +1,13 @@
 "use client";
 
+<<<<<<< HEAD
 import { Box, FolderOutput, GitBranch, Loader2, RotateCcw, Trash2 } from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
+=======
+import { FolderOutput, GitBranch, Loader2, RotateCcw, Trash2 } from "lucide-react";
+import Link from "next/link";
+>>>>>>> feat/comfyui-hardening
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -60,8 +65,11 @@ export default function AssetPage() {
   const [exporting, setExporting] = useState(false);
   const router = useRouter();
   const [deleting, setDeleting] = useState(false);
+<<<<<<< HEAD
   const [decideDialog, setDecideDialog] = useState<{ stage: string; when: string } | null>(null);
   const [decideNote, setDecideNote] = useState("");
+=======
+>>>>>>> feat/comfyui-hardening
 
   if (error) return <><PageHeader title="Asset" /><p className="p-4 text-sm text-red-300">{error}</p></>;
   if (!asset) return <PageHeader title="Asset" description="Loading…" />;

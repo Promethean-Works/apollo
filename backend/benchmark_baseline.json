@@ -50,6 +50,7 @@
       "name": "bench-prop-3d"
     },
     "run_at": "2026-12-19T20:10:08.522915+00:00"
+<<<<<<< HEAD
   },
   {
     "ok": false,
@@ -234,5 +235,7 @@
       "name": "bench-prop-3d"
     },
     "run_at": "2026-12-21T13:12:27.752992+00:00"
+=======
+>>>>>>> feat/comfyui-hardening
   }
 ]

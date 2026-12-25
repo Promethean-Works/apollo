@@ -57,7 +57,7 @@ class TrellisCpp(Provider):
     def detect(self) -> ProviderStatus:
         missing: list[str] = []
         try:
-            _get("/health", 2.0)
+            _get("/health", 1.0)  # localhost; detect() has to stay under 2 s
             return ProviderStatus(True, None, LOCALHOST, message="trellis.cpp server reachable on localhost")
         except Exception:  # server not up yet
             missing.append(f"trellis.cpp server not reachable at {LOCALHOST} "

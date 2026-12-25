@@ -12,6 +12,12 @@ Usage:
 import sys
 from pathlib import Path
 
+# Stage messages use symbols such as "▶". Windows gives a pipe or log file a legacy code page
+# that can't encode them, which would end the run with UnicodeEncodeError.
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+
 # Add tools to path for submodule imports
 TOOLS_ROOT = Path(__file__).parent
 sys.path.insert(0, str(TOOLS_ROOT))

@@ -77,6 +77,14 @@ class CharacterPipelineTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, why):
                 pipelines.get("prop-3d").build({**base, **params})
 
+    def test_spot_fix_reuses_a_version_and_keeps_the_rest(self):
+        stages = pipelines.get("character-3d").build(
+            {"name": "x", "fix_version": "v0001", "spots": "fill,0,1,0.1,small", "provider.rig": "skintokens"})
+        self.assertEqual([s.id for s in stages][:3], ["source", "process", "rig"])
+        self.assertEqual(stages[1].provider, "spot-fix")
+        with self.assertRaisesRegex(ValueError, "a spot is"):
+            pipelines.get("prop-3d").build({"name": "x", "fix_version": "v0001", "spots": "fill,0,1"})
+
     def test_motions_need_the_learned_rig(self):
         for params in ({"motions": "walk"}, {"bone_names": "unity"}):
             with self.assertRaises(ValueError):

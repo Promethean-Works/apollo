@@ -143,6 +143,22 @@ deep the subject is. Without `left_image` the left side is the right one mirrore
 detail ends up on both. All views are framed at one height. Pixel Match paints from the front and
 the back only: a drawn side never lines up well enough to paint.
 
+## 2f. Spot fix
+
+`prop-3d` and `character-3d` with `fix_version=v000N` and `spots` replace everything up to
+processing with that version's processed mesh: `source` (copies it, with its licence records) →
+`process` (`mesh.patch-spot`) → the rest as usual, rigging included. A spot is
+`mode,x,y,z,size`, joined by `;`, in the model's own glTF coordinates; sizes are 1.2, 2.5 and 4.5 %
+of the height.
+
+- `repaint`: the source picture's pixels again, for paint faults. Needs a model made from a picture
+  and processed with this release or later.
+- `fill`: cut the surface round the point and cap the opening. `smooth`: relax bumps and ridges.
+  Both are followed by a repaint where it is possible.
+
+The earlier version is left untouched, and the disclosure still names what made the original mesh.
+In the studio, "Fix a spot" on a version lets you click the places.
+
 ## 3. Planned pipelines
 
 | Pipeline | Stages (summary) | Status |

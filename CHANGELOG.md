@@ -10,6 +10,13 @@
   `python -m tools.core.pixal3d_setup --multiview`.
 - Four views: add a right side (`right_image`, or `side_view=draw`); the left side is its mirror
   unless you give `left_image`. The sides shape the model and are not painted from.
+- Spot fix: on a prop or character version, mark places on the model ("Fix a spot") and repaint them
+  from the picture, fill a hole or smooth bumps. The result is a new version (`fix_version`, `spots`).
+- Processing records where it moved the mesh (`placement` in its report).
+
+### Fixed
+- A model built from several views now records which weights made it under a licence entry that
+  names the multi-view set.
 
 ## Unreleased: feature parity with AssetFurnace, phase 3
 

@@ -13,6 +13,8 @@ Version 2.0 (the same text as Apollo's `LICENSE`):
   `side_paint.py` (imports changed).
 - `packages/pipeline/tools/core/ai_scripts/views.py` and `providers/back_view.py`: view framing,
   cameras, grey backdrop and back-view wording.
+- `packages/pipeline/tools/core/ai_scripts/spot_fix/spot_fix.py`: `spot_fix.py`, with `weld` and
+  `vertex_normals` from `surface_calm.py` (changes listed in the file).
 
 Its NOTICE file:
 

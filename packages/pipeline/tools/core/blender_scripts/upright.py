@@ -81,7 +81,7 @@ def _hull_area(points: np.ndarray) -> float:
     return 0.5 * abs(sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(ring, ring[1:] + ring[:1])))
 
 
-def square_up(objs) -> float | None:
+def square_up(objs, moves: list | None = None) -> float | None:
     """Turn a box-like prop about the vertical so a side faces front. Returns the degrees, or None.
 
     A round or soft prop has much the same footprint at every angle and is left alone, so its
@@ -109,10 +109,12 @@ def square_up(objs) -> float | None:
     for obj in objs:
         obj.data.transform(matrix)
         obj.data.update()
+    if moves is not None:
+        moves.append(matrix)
     return math.degrees(angle)
 
 
-def stand_up(objs) -> float | None:
+def stand_up(objs, moves: list | None = None) -> float | None:
     """Tilt the meshes upright together. Returns how many degrees they turned, or None."""
     points = []
     for obj in objs:
@@ -127,4 +129,6 @@ def stand_up(objs) -> float | None:
     for obj in objs:  # transforms are already applied, so mesh space is world space
         obj.data.transform(matrix)
         obj.data.update()
+    if moves is not None:
+        moves.append(matrix)
     return math.degrees(math.acos(min(1.0, max(-1.0, float(rotation[2, 2])))))

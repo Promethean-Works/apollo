@@ -87,9 +87,10 @@ class Pixal3D(Provider):
     licences = [
         LicenceRecord("pixal3d.cpp code", "not-applicable", code_licence="MIT",
                       source_url="https://github.com/raven38/pixal3d.cpp", verified_on="2026-12-25"),
-        LicenceRecord("Pixal3D flow weights (raven38/pixal3d-sv-q8_0-v1)", "commercial-clear",
-                      weights_licence="MIT", source_url="https://huggingface.co/raven38/pixal3d-sv-q8_0-v1",
-                      verified_on="2026-12-18"),
+        # Which weight set ran (single- or multi-view) is the artifact's `model`.
+        LicenceRecord("Pixal3D flow weights (raven38 pixal3d-sv-q8_0-v1 or, from several views, pixal3d-q8_0-v1)",
+                      "commercial-clear", weights_licence="MIT",
+                      source_url="https://huggingface.co/raven38", verified_on="2026-12-25"),
         LicenceRecord("DINOv3 encoder (bundled)", "conditional", weights_licence="DINOv3 License",
                       conditions=["Show 'Built with DINOv3' and include the DINOv3 licence"],
                       source_url="https://ai.meta.com/resources/models-and-libraries/dinov3-license/",

@@ -9,10 +9,12 @@ from pathlib import Path
 
 from tools.core import engines, glb, validation
 from tools.core.pipeline import (AWAITING_APPROVAL, ParamSpec, Pipeline, RunState, Stage, StageFailed)
+from tools.core.licensing import LicenceRecord
 from tools.core.providers import StageContext, StageOutput
 from tools.core.providers.birefnet import BirefNet
 from tools.core.providers.blender import RECIPES
 from tools.core.providers.pixel_match import PixelMatch
+from tools.core.providers.spot_fix import parse_spots
 from tools.core.storage import now, read_json, slug
 
 SOURCES = {
@@ -170,6 +172,53 @@ def _unity_verdict(state: RunState, ctx: StageContext) -> StageOutput:
     if not report.passed:
         raise StageFailed("Unity check failed: " + "; ".join(c.label for c in report.checks if c.severity == "error" and c.status == "fail"))
     return StageOutput({"report": out}, kinds={"report": "report.json"}, metadata=data["counts"])
+
+
+def _reuse_version(state: RunState, ctx: StageContext) -> StageOutput:
+    """An earlier version's processed mesh, with what a repaint needs, and its licence records."""
+    version = ctx.params["version"]
+    old = state.library.get_version(state.record["asset_id"], version)
+    root = state.library.version_dir(state.record["asset_id"], version)
+    wanted = {"mesh": "process:mesh", "report": "process:report", "cameras": "source:cameras",
+              "picture": "source:picture", "picture_back": "source:picture_back"}
+    files, kinds, licences = {}, {}, []
+    for name, ref in wanted.items():
+        art = old["artifacts"].get(ref)
+        if not art:
+            if name in ("mesh", "report"):
+                raise StageFailed(f"{version} has no processed mesh to fix ({ref})")
+            continue
+        files[name] = ctx.work_dir / f"{name}{Path(art['path']).suffix}"
+        shutil.copy2(root / art["path"], files[name])
+        kinds[name] = art["kind"]
+        licences += [LicenceRecord.from_dict(c) for c in (art.get("licence") or {}).get("components", [])]
+    # The cameras and the pictures they name, in one file: a model not made from a picture has none.
+    views: dict = {}
+    if "cameras" in files and "picture" in files:
+        views = {"transforms": read_json(files["cameras"]),
+                 "pictures": [files[n].name for n in ("picture", "picture_back") if n in files]}
+    files["views"] = ctx.work_dir / "views.json"
+    files["views"].write_text(json.dumps(views), encoding="utf-8")
+    kinds["views"] = "report.json"
+    # The disclosure has to name what made the mesh, though none of it runs again here.
+    models = {a.get("provider"): a.get("model") for a in old["artifacts"].values() if a.get("model")}
+    state.record["reused_plan"] = old.get("reused_plan", []) + [
+        {**row, "model": models.get(row.get("provider"))} for row in old.get("plan", []) if row.get("provider")]
+    return StageOutput(files, kinds=kinds, licences=licences, metadata={"from_version": version})
+
+
+def _spot_fix_stages(p: dict, stages: list[Stage]) -> list[Stage]:
+    """The same pipeline on an earlier version's mesh: everything up to processing is replaced by
+    that mesh and the repairs, under the same stage ids so what follows is unchanged."""
+    parse_spots(p.get("spots"))        # a bad mark fails before anything runs
+    version = str(p.get("fix_version") or "").strip()
+    after = stages[next(i for i, s in enumerate(stages) if s.id == "process") + 1:]
+    return [Stage("source", builtin=_reuse_version, title=f"Take the mesh of {version}",
+                  params={"version": version}, marks="generated"),
+            Stage("process", capability="mesh.patch-spot", provider="spot-fix", title="Spot fix",
+                       inputs={"mesh": "source:mesh", "report": "source:report", "views": "source:views"},
+                       params={"spots": p["spots"]}, marks="processed", timeout_s=1800),
+            *after]
 
 
 def _licences_md(record: dict, main: dict) -> str:
@@ -358,6 +407,8 @@ def _prop3d_tail_stages(p: dict, mesh_name: str = "mesh", start_from: str = "sou
 
 
 def _prop3d_stages(p: dict) -> list[Stage]:
+    if p.get("fix_version"):
+        return _spot_fix_stages(p, _prop3d_stages({**p, "fix_version": None, "source": "import", "path": "-"}))
     source = p.get("source") or "procedural"
     if source not in SOURCES:
         raise ValueError(f"source must be one of {', '.join(SOURCES)}")
@@ -500,6 +551,10 @@ PROP_3D = Pipeline(
         ParamSpec("max_texture_px", "Max texture size (px)", "number", 2048),
         ParamSpec("lods", "Levels of detail", "choice", "0", ["0", "1", "2", "3"],
                   help="lighter copies with 1/2, 1/4 and 1/8 of the triangles, packaged beside the model"),
+        ParamSpec("fix_version", "Fix spots on version", "text", None,
+                  help="e.g. v0001: reuse that version's mesh and repair the marked spots"),
+        ParamSpec("spots", "Spots", "textarea", None,
+                  help="mode,x,y,z,size; … with mode fill, smooth or repaint"),
     ],
     build=_prop3d_stages, main_artifact="process:mesh")
 
@@ -529,6 +584,8 @@ PROP_3D_FROM_BRIEF = Pipeline(
 def _character_3d_stages(p: dict) -> list[Stage]:
     """character-3d: import a mesh or make one from a picture, process it skin-safe, rig it,
     play preset motions on it, validate, engine-check, package."""
+    if p.get("fix_version"):
+        return _spot_fix_stages(p, _character_3d_stages({**p, "fix_version": None, "source": "import", "path": "-"}))
     height = _number(p, "target_height_m", None)
     budget = _number(p, "max_triangles", 20000, whole=True)
     texture = _number(p, "max_texture_px", 2048, whole=True)
@@ -636,6 +693,10 @@ CHARACTER_3D = Pipeline(
         ParamSpec("bone_names", "Bone names", "choice", "keep", ["keep", "unity"],
                   help="unity: names Unity's Humanoid avatar maps by itself", show_when={"provider.rig": ["skintokens"]}),
         ParamSpec("texture_format", "Texture format", "choice", "keep", ["keep", "webp"]),
+        ParamSpec("fix_version", "Fix spots on version", "text", None,
+                  help="e.g. v0001: reuse that version's mesh and repair the marked spots"),
+        ParamSpec("spots", "Spots", "textarea", None,
+                  help="mode,x,y,z,size; … with mode fill, smooth or repaint"),
     ],
     build=_character_3d_stages, main_artifact="rig:mesh")
 

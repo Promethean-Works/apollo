@@ -1,7 +1,7 @@
-"""The back of a subject, drawn from its front picture by FLUX.2 Klein in edit mode.
+"""The back or the right side of a subject, drawn from its front picture by FLUX.2 Klein in edit mode.
 
 The wording and the grey backdrop are adapted from image-to-3dlab (Apache-2.0, commit 019edc4,
-image_to_3dlab/back_view.py), which drew backs with Qwen-Image. Runs on cached weights only.
+image_to_3dlab/back_view.py), which drew them with Qwen-Image. Runs on cached weights only.
 """
 
 from __future__ import annotations
@@ -24,12 +24,20 @@ PROMPT = ("The same subject as in the reference image, seen from directly behind
           "width at every height, and every part at the same height and the same size as in the "
           "reference. Keep the colours, materials and design consistent with the reference. Flat "
           "even lighting, plain light grey background.")
+SIDE_PROMPT = ("The side view from a turnaround sheet of the same subject as in the reference image: seen "
+               "exactly from its right side, in strict profile, its front pointing to the right edge of the "
+               "picture and its rear to the left edge, its whole length from front to rear visible, nothing of "
+               "its front turned to the camera. Same pose, same proportions, same size and same height in the "
+               "frame. Keep the colours, materials and design consistent with the reference. Flat even "
+               "lighting, plain light grey background.")
 
 
 class BackView(MfluxFlux2):
     id = "flux2-back-view"
-    name = "FLUX.2 Klein back view"
+    name = "FLUX.2 Klein views"
     capabilities = [Capability("image.draw-back", "Draw the back of a subject from its front picture",
+                               inputs={"image": "image.png", "seed": "int"}, outputs={"image": "image.png"}),
+                    Capability("image.draw-side", "Draw the right side of a subject from its front picture",
                                inputs={"image": "image.png", "seed": "int"}, outputs={"image": "image.png"})]
 
     def detect(self) -> ProviderStatus:
@@ -42,15 +50,16 @@ class BackView(MfluxFlux2):
     def run(self, ctx: StageContext) -> StageOutput:
         seed = int(ctx.params.get("seed") or 3)
         reference = ctx.work_dir / "reference.png"
-        out = ctx.work_dir / "back.png"
+        side = ctx.capability == "image.draw-side"
+        out = ctx.work_dir / ("right.png" if side else "back.png")
         procs.run([mlx_venv_python(), SCRIPT, "grey", ctx.inputs["image"], reference], ctx.log,
                   cwd=ctx.work_dir, timeout_s=ctx.timeout_s, cancelled=ctx.cancelled)
         env = default_ai_env()
         env["HF_HUB_OFFLINE"] = "1"        # never a download from here
-        procs.run([mflux_bin(EDIT_BINARY), "--image-paths", reference, "--prompt", PROMPT, "--seed", str(seed),
+        procs.run([mflux_bin(EDIT_BINARY), "--image-paths", reference, "--prompt", SIDE_PROMPT if side else PROMPT, "--seed", str(seed),
                    "--steps", "4", "--output", out], ctx.log, cwd=ctx.work_dir, env=env,
                   timeout_s=ctx.timeout_s, cancelled=ctx.cancelled)
         if not out.exists():
-            raise RuntimeError("the back view was not drawn; see the log")
+            raise RuntimeError("the view was not drawn; see the log")
         return StageOutput({"image": out}, kinds={"image": "image.png"}, model="FLUX.2-klein-4B", seed=seed,
                            metadata={"steps": 4})

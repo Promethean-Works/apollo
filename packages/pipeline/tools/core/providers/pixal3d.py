@@ -76,7 +76,7 @@ class Pixal3D(Provider):
                                "Textured GLB from one picture of the object (Pixal3D single-view, C++/GGML)",
                                inputs={"image": "image.png", "seed": "int"}, outputs={"mesh": "mesh.glb"}),
                     Capability("mesh.generate.from-views",
-                               "Textured GLB from a front and a back picture (Pixal3D multi-view)",
+                               "Textured GLB from front and back pictures, and optionally the sides (Pixal3D multi-view)",
                                inputs={"image": "image.png", "back": "image.png", "seed": "int"},
                                outputs={"mesh": "mesh.glb"})]
     requirements = Requirements(
@@ -126,7 +126,9 @@ class Pixal3D(Provider):
             matte = False
             engine_views, paint_views = ctx.work_dir / "views", ctx.work_dir / "paint-views"
             procs.run([mlx_venv_python(), VIEWS_SCRIPT, "rig", image, Path(ctx.inputs["back"]).resolve(),
-                       engine_views.resolve(), paint_views.resolve()], ctx.log, cwd=ctx.work_dir,
+                       engine_views.resolve(), paint_views.resolve(),
+                       *(Path(ctx.inputs[side]).resolve() for side in ("right", "left") if side in ctx.inputs)],
+                      ctx.log, cwd=ctx.work_dir,
                       timeout_s=ctx.timeout_s, cancelled=ctx.cancelled)
             argv: list = [setup.cli_path(), "--views", engine_views.resolve(), "--models", models.resolve(),
                           "--seed", str(seed), "--res", "1024", "--pixal3d-weights", "mv", "--gss", GUIDANCE, out]

@@ -8,6 +8,8 @@
 - Front and back: `prop-3d` and `character-3d` can build from two pictures, with your own back view
   (`back_image`) or one drawn by FLUX.2 Klein (`back_view=draw`). Needs
   `python -m tools.core.pixal3d_setup --multiview`.
+- Four views: add a right side (`right_image`, or `side_view=draw`); the left side is its mirror
+  unless you give `left_image`. The sides shape the model and are not painted from.
 
 ## Unreleased: feature parity with AssetFurnace, phase 3
 

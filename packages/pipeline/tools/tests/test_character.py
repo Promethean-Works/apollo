@@ -64,6 +64,19 @@ class CharacterPipelineTest(unittest.TestCase):
             pipelines.get("prop-3d").build({"name": "x", "source": "image", "image": "a.png",
                                             "back_view": "draw", "provider.source": "meshy"})
 
+    def test_side_views_need_a_back_and_mirror_without_a_left(self):
+        base = {"name": "x", "source": "image", "image": "a.png"}
+        with mock.patch.object(PixelMatch, "detect", return_value=ProviderStatus(True)):
+            stages = {s.id: s for s in pipelines.get("character-3d").build(
+                {**base, "back_view": "draw", "side_view": "draw"})}
+        self.assertEqual(stages["right"].capability, "image.draw-side")
+        self.assertEqual(stages["source"].inputs["right"], "right-cutout:image")
+        self.assertNotIn("left", stages["source"].inputs)
+        for params, why in (({"side_view": "draw"}, "go with a back view"),
+                            ({"back_view": "draw", "left_image": "l.png"}, "right_image")):
+            with self.assertRaisesRegex(ValueError, why):
+                pipelines.get("prop-3d").build({**base, **params})
+
     def test_motions_need_the_learned_rig(self):
         for params in ({"motions": "walk"}, {"bone_names": "unity"}):
             with self.assertRaises(ValueError):

@@ -138,6 +138,11 @@ generator's texture.
 then paints from both. A drawn back is a guess: check it, especially anything on one side only
 (a pouch, a strap), which it can mirror or leave out.
 
+Four views: `right_image` or `side_view=draw` (on top of a back view) adds the sides, which say how
+deep the subject is. Without `left_image` the left side is the right one mirrored, so a one-sided
+detail ends up on both. All views are framed at one height. Pixel Match paints from the front and
+the back only: a drawn side never lines up well enough to paint.
+
 ## 3. Planned pipelines
 
 | Pipeline | Stages (summary) | Status |

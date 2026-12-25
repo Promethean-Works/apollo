@@ -258,6 +258,45 @@ def _back_stages(p: dict, seed: int, front: str) -> list[Stage]:
                          title="Cut out the back", inputs={"image": picture})]
 
 
+def _wants_sides(p: dict) -> bool:
+    """A side picture was given, or asked to be drawn."""
+    choice = p.get("side_view") or "none"
+    if choice not in ("none", "draw"):
+        raise ValueError(f"side_view must be none or draw, not {choice!r}")
+    right, left = (str(p.get(n) or "").strip() for n in ("right_image", "left_image"))
+    if left and not right:
+        raise ValueError("a left side picture goes with a right one (right_image)")
+    wanted = choice == "draw" or bool(right)
+    if wanted and not _wants_back(p):
+        raise ValueError("side views go with a back view: set back_view=draw or give back_image")
+    return wanted
+
+
+def _side_stages(p: dict, seed: int, front: str) -> tuple[list[Stage], dict]:
+    """The side pictures, cut out, and how they are wired into the source stage. Without a left
+    picture the engine's left view is the right one mirrored."""
+    licence = {"licence": p.get("image_licence") or "unknown", "licence_note": p.get("image_licence_note") or ""}
+    stages: list[Stage] = []
+    inputs: dict = {}
+    for side, name in (("right", "right_image"), ("left", "left_image")):
+        given = str(p.get(name) or "").strip()
+        if given:
+            stages.append(Stage(side, capability="source.import", provider="file-import",
+                                title=f"{side.title()} side picture", params={"path": given, **licence}))
+            picture = f"{side}:source"
+        elif side == "right":
+            stages.append(Stage(side, capability="image.draw-side", provider="flux2-back-view",
+                                title="Draw the side", params={"seed": seed}, inputs={"image": front},
+                                marks="generated", timeout_s=1800))
+            picture = f"{side}:image"
+        else:
+            continue
+        stages.append(Stage(f"{side}-cutout", capability="image.remove-background", provider="birefnet",
+                            title=f"Cut out the {side} side", inputs={"image": picture}))
+        inputs[side] = f"{side}-cutout:image"
+    return stages, inputs
+
+
 def _pixel_match(p: dict, provider: str, back: bool = False) -> list[Stage]:
     """The picture's own pixels on the model, when it was made here and the venv can paint."""
     choice = p.get("pixel_match") or "yes"
@@ -354,12 +393,18 @@ def _prop3d_stages(p: dict) -> list[Stage]:
     mesh_name = "source" if source == "import" else "mesh"
     src_provider = p.get("provider.source") or provider
     back = source == "image" and _wants_back(p)
+    sides = source == "image" and _wants_sides(p)
     if back:
         if src_provider != "pixal3d":
             raise ValueError("a back picture needs Pixal3D (provider.source=pixal3d)")
         cap = "mesh.generate.from-views"
-        stages += _back_stages(p, seed, src_inputs["image"])
+        front = src_inputs["image"]
+        stages += _back_stages(p, seed, front)
         src_inputs = {**src_inputs, "back": "back-cutout:image"}
+        if sides:
+            more, wired = _side_stages(p, seed, front)
+            stages += more
+            src_inputs.update(wired)
     stages += [
         Stage("source", capability=cap, provider=src_provider, title="Make the mesh", params=src_params,
               inputs=src_inputs, marks="generated"),
@@ -421,6 +466,14 @@ PROP_3D = Pipeline(
         ParamSpec("back_image", "Picture from behind", "file", None,
                   help="your own back view: same pose, size and framing; used instead of drawing one",
                   show_when={"source": ["image"]}),
+        ParamSpec("side_view", "Sides of the subject", "choice", "none", ["none", "draw"],
+                  help="draw: the right side is drawn and mirrored for the left; needs a back view",
+                  show_when={"source": ["image"]}),
+        ParamSpec("right_image", "Picture of its right side", "file", None,
+                  help="seen from its right, its front pointing to the picture's right edge",
+                  show_when={"source": ["image"]}),
+        ParamSpec("left_image", "Picture of its left side", "file", None,
+                  help="optional; without it the right side is mirrored", show_when={"source": ["image"]}),
         ParamSpec("pixel_match", "Paint from the picture", "choice", "yes", ["yes", "no"],
                   help="copy the picture's own pixels onto the parts it can see", show_when={"source": ["image"]}),
         ParamSpec("image_licence", "Picture's licence", "choice", "unknown",
@@ -561,6 +614,14 @@ CHARACTER_3D = Pipeline(
         ParamSpec("back_image", "Picture from behind", "file", None,
                   help="your own back view: same pose, size and framing; used instead of drawing one",
                   show_when={"source": ["image"]}),
+        ParamSpec("side_view", "Sides of the subject", "choice", "none", ["none", "draw"],
+                  help="draw: the right side is drawn and mirrored for the left; needs a back view",
+                  show_when={"source": ["image"]}),
+        ParamSpec("right_image", "Picture of its right side", "file", None,
+                  help="seen from its right, its front pointing to the picture's right edge",
+                  show_when={"source": ["image"]}),
+        ParamSpec("left_image", "Picture of its left side", "file", None,
+                  help="optional; without it the right side is mirrored", show_when={"source": ["image"]}),
         ParamSpec("pixel_match", "Paint from the picture", "choice", "yes", ["yes", "no"],
                   help="copy the picture's own pixels onto the parts it can see", show_when={"source": ["image"]}),
         ParamSpec("image_licence", "Picture's licence", "choice", "unknown",

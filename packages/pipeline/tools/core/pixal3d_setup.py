@@ -22,6 +22,11 @@ import sys
 import urllib.request
 from pathlib import Path
 
+if __package__:
+    from tools.core import pixal3d_shape_patch
+else:
+    import pixal3d_shape_patch
+
 UPSTREAM = "https://github.com/raven38/pixal3d.cpp.git"
 COMMIT = "c89126d7c8daabcd7635c73bc826e33107bcd038"
 WEIGHTS_REPO = "raven38/pixal3d-sv-q8_0-v1"
@@ -89,6 +94,12 @@ def steps_patched() -> bool:
     return source.is_file() and STEPS_MARKER in source.read_text(encoding="utf-8")
 
 
+def shape_supported() -> bool:
+    """Whether the built engine can save a model's shape and repaint it (skins). Read from the binary."""
+    cli = cli_path()
+    return cli.is_file() and pixal3d_shape_patch.LOAD_ENV.encode() in cli.read_bytes()
+
+
 def patch_steps(source: str) -> str:
     """The step-count override applied to flow_runner.cpp. Idempotent."""
     if STEPS_MARKER in source:
@@ -144,12 +155,14 @@ def get_source(existing: Path | None) -> None:
                             ignore=shutil.ignore_patterns("build", "models"))
         else:
             _run("git", "clone", "--no-checkout", UPSTREAM, root)
-    # Back to the pinned commit without local edits, then apply Apollo's patch.
+    # Back to the pinned commit without local edits, then apply Apollo's patches.
     _run("git", "-C", root, "checkout", "--force", COMMIT)
     if not (root / "thirdparty" / "ggml" / "CMakeLists.txt").is_file():
         _run("git", "-C", root, "submodule", "update", "--init", "--recursive")
     flow = root / "src" / "flow_runner.cpp"
     flow.write_text(patch_steps(flow.read_text(encoding="utf-8")), encoding="utf-8")
+    main_cpp = root / "src" / "trellis_cli.cpp"
+    main_cpp.write_text(pixal3d_shape_patch.apply(main_cpp.read_text(encoding="utf-8")), encoding="utf-8")
 
 
 def get_weights(existing: Path | None) -> None:

@@ -294,7 +294,9 @@ def _handle(args: argparse.Namespace) -> int:
             parent = None
             if args.from_version:
                 parent = args.from_version
-                params.update(lib.get_version(args.id, parent)["params"])
+                # Choices carry over to a revision; a one-off order (a spot fix, a skin) does not.
+                params.update({k: v for k, v in lib.get_version(args.id, parent)["params"].items()
+                               if k not in pipelines.ONE_OFF})
             params.setdefault("name", asset["name"])
             params.setdefault("engine", asset.get("engine", "godot"))
             params.update(_params(args.param))

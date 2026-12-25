@@ -20,6 +20,7 @@ import { FileDialog, FileGrid, GlbView, type Shown } from "@/components/studio/f
 import { DecideButtons, DecideDialog, type Deciding } from "@/components/studio/gates"
 import { LicencePanel, StageTimeline, ValidationTable } from "@/components/studio/panels"
 import { RunView } from "@/components/studio/run-view"
+import { NewSkin, canSkin } from "@/components/studio/new-skin"
 import { PictureBrush, canBrush } from "@/components/studio/picture-brush"
 import { SpotFix, canFix } from "@/components/studio/spot-fix"
 import { assetHref, studio, useStudio, versionUrl } from "@/lib/studio/api"
@@ -178,6 +179,7 @@ function Asset({ id }: { id: string }) {
                   <CardContent className="grid gap-3">
                     {glb ? <GlbView src={versionUrl(id, version, glb.path)} className="aspect-square" /> : <div className="checker aspect-square rounded-lg" />}
                     {canBrush(rec) && status !== "running" ? <PictureBrush key={`brush-${version}`} asset={id} record={rec} onStarted={setRun} /> : null}
+                    {canSkin(rec) && status !== "running" ? <NewSkin key={`skin-${version}`} asset={id} record={rec} onStarted={setRun} /> : null}
                     {canFix(rec) && status !== "running" ? <SpotFix key={version} asset={id} record={rec} onStarted={setRun} /> : null}
                     {raw && glb && raw.path !== glb.path ? <Button variant="outline" size="sm" onClick={() => setOpened(file(raw.path))}>Show the raw source</Button> : null}
                   </CardContent>
@@ -191,9 +193,15 @@ function Asset({ id }: { id: string }) {
                       </CardHeader>
                       <CardContent className="grid gap-2">
                         {pending.map((a) => (
-                          <div key={a.stage_id} className="flex items-center justify-between gap-2">
-                            <span className="text-sm">{a.stage_id} <span className="text-muted-foreground">({a.when})</span></span>
-                            <DecideButtons onDecide={(approve) => setGate({ asset: id, version, stage: a.stage_id, approve })} />
+                          <div key={a.stage_id} className="grid gap-2">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-sm">{a.stage_id} <span className="text-muted-foreground">({a.when})</span></span>
+                              <DecideButtons onDecide={(approve) => setGate({ asset: id, version, stage: a.stage_id, approve })} />
+                            </div>
+                            {rec.artifacts[`${a.stage_id}:image`] ? (
+                              // eslint-disable-next-line @next/next/no-img-element -- the picture being decided on, as it is
+                              <img src={versionUrl(id, version, rec.artifacts[`${a.stage_id}:image`]!.path)} alt={`What ${a.stage_id} drew`} className="checker max-h-96 justify-self-center rounded-md" />
+                            ) : null}
                           </div>
                         ))}
                       </CardContent>

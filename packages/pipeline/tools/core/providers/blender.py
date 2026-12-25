@@ -11,7 +11,7 @@ import re
 from functools import lru_cache
 from pathlib import Path
 
-from tools.core import locate, procs
+from tools.core import glb, locate, procs
 from tools.core.licensing import LicenceRecord
 from tools.core.providers import Capability, Provider, ProviderStatus, Requirements, StageContext, StageOutput
 
@@ -178,6 +178,43 @@ class BlenderProps(_Blender):
         return StageOutput({**artifacts, "report": report},
                            kinds={**{k: "mesh.glb" for k in artifacts}, "report": "report.json"},
                            metadata={"props": len(props)})
+
+
+class BlenderRepaint(_Blender):
+    """A skin: bake a repainted copy of the same shape onto a model's own UVs."""
+
+    id = "blender-repaint"
+    name = "Blender skin bake"
+    capabilities = [Capability("mesh.bake-paint", "Give a finished model the paint of a repainted copy of its shape",
+                               inputs={"mesh": "mesh.glb", "paint": "mesh.glb", "report": "report.json"},
+                               outputs={"mesh": "mesh.glb", "report": "report.json"})]
+    requirements = Requirements(min_memory_gb=4, disk_gb=1,
+                                evidence="Blender's own minimums; memory grows with mesh size")
+
+    def run(self, ctx: StageContext) -> StageOutput:
+        report = json.loads(Path(ctx.inputs["report"]).read_text(encoding="utf-8"))
+        if not report.get("placement"):
+            raise RuntimeError("this version does not record where its mesh was placed; make it again")
+        wanted = {}
+        for role, info in glb.painted_textures(ctx.inputs["mesh"]).items():
+            form = {"image/png": "PNG", "image/jpeg": "JPEG", "image/webp": "WEBP"}.get(info["mime"])
+            if not form:
+                raise RuntimeError(f"cannot write a {info['mime']} texture")
+            wanted[role] = {"path": str(ctx.work_dir / f"{role}.{form.lower()}"), "format": form,
+                            "width": info["width"] or 2048, "height": info["height"] or 2048}
+        baked = self._blend(ctx, "bake_paint.py", {
+            "target": str(ctx.inputs["mesh"]), "source": str(ctx.inputs["paint"]),
+            "placement": report["placement"], "images": wanted})
+        out = ctx.work_dir / "skinned.glb"
+        glb.repaint(ctx.inputs["mesh"], out, {role: w["path"] for role, w in wanted.items()})
+        report.setdefault("actions", []).append("new skin: " + ", ".join(sorted(wanted)) + " baked from a repaint")
+        kept = ctx.work_dir / "process.json"
+        kept.write_text(json.dumps(report, indent=2), encoding="utf-8")
+        textures = {role: Path(w["path"]) for role, w in wanted.items()}
+        return StageOutput({"mesh": out, "report": kept, **textures},
+                           kinds={"mesh": "mesh.glb", "report": "report.json",
+                                  **{r: f"image.{p.suffix[1:]}" for r, p in textures.items()}},
+                           metadata={"missed": baked.get("missed")})
 
 
 class BlenderProcessor(_Blender):

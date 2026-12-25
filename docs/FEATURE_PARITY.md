@@ -34,7 +34,7 @@ reading the code, not from new runs.
 | Humanoid auto-rig (SkinTokens, MIT) | yes | Blender Rigify, scripted | add provider |
 | Animation presets (21 moves) | yes | none | new; see licences |
 | Quadruped rig and gaits | scripts, manual fitting | no | new |
-| Skins (new paint, same shape) | yes | no | new |
+| Skins (new paint, same shape) | yes | yes | done (PIPELINES §2h) |
 | Hero face (detailed head graft) | yes | no | new |
 | Roblox export, Unity bone names | yes | no | new |
 | Studio viewer, compare | yes | viewer, version compare, plays first clip | clip picker |
@@ -59,7 +59,7 @@ The table above is where Apollo started. Done since:
 - **Phase 3:** `character-3d` from a picture or a mesh, SkinTokens rig, preset motions, Unity bone
   names, clip list in the viewer. One real character run to a Godot-checked package. Not ported:
   fit-joint corrections, a Unity import of the renamed avatar.
-- **Phase 4, started:** Pixel Match. Front + back, four views, spot fix. Picture brush. Open: skins.
+- **Phase 4, started:** Pixel Match. Front + back, four views, spot fix, picture brush, skins.
 - **Phase 5:** not started.
 
 ## Licences that limit parity

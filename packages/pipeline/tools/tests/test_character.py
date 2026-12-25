@@ -11,6 +11,7 @@ from unittest import mock
 
 from tools.core import glb, pipelines
 from tools.core.providers import ProviderStatus
+from tools.core.providers.birefnet import BirefNet
 from tools.core.providers.pixel_match import PixelMatch
 
 
@@ -98,6 +99,55 @@ class CharacterPipelineTest(unittest.TestCase):
         self.assertIn("brush-back-1", [s.id for s in as_list])
         with self.assertRaisesRegex(ValueError, "no back picture"):
             pipelines.get("prop-3d").build({**base, "back_view": "none"})
+
+    def test_a_skin_repaints_the_saved_shape_and_keeps_the_rig(self):
+        params = {"name": "x", "source": "image", "image": "a.png", "back_view": "draw", "skin_version": "v0001",
+                  "skin": "make the boots white", "provider.rig": "skintokens", "motions": "walk",
+                  "bone_names": "unity"}
+        with mock.patch.object(PixelMatch, "detect", return_value=ProviderStatus(True)), \
+                mock.patch.object(BirefNet, "detect", return_value=ProviderStatus(True)):
+            stages = {s.id: s for s in pipelines.get("character-3d").build(params)}
+        self.assertEqual(list(stages)[:6], ["base", "skin-front", "front-cutout", "skin-back", "back-cutout", "source"])
+        self.assertEqual(stages["skin-front"].approval, "after")
+        self.assertEqual(stages["source"].capability, "mesh.repaint.shape")
+        self.assertEqual(stages["source"].inputs["original_back"], "base:input_back")
+        self.assertEqual(stages["process"].inputs["paint"], "pixel-match:mesh")
+        self.assertEqual(stages["rig"].inputs["final"], "base:final")
+        self.assertNotIn("animate", stages)          # the rig and its motions come with the old model
+        self.assertEqual((stages["validate"].inputs["mesh"], stages["package"].params["main"]),
+                         ("rig:mesh", "rig:mesh"))
+        self.assertIsNotNone(params["skin_seed"])
+        with mock.patch.object(BirefNet, "detect", return_value=ProviderStatus(True)):
+            prop = [s.id for s in pipelines.get("prop-3d").build({"name": "x", "skin_version": "v0001", "skin": "red"})]
+            self.assertNotIn("rig", prop)
+            self.assertNotIn("skin-back", prop)
+            with self.assertRaisesRegex(ValueError, "what to change"):
+                pipelines.get("prop-3d").build({"name": "x", "skin_version": "v0001"})
+
+    def test_new_paint_leaves_the_rest_of_the_model_alone(self):
+        def build(colour: bytes) -> bytes:
+            mesh, weights = b"\x01\x02\x03\x04" * 2, b"\x09" * 8
+            binary = mesh + colour.ljust(8, b"\0") + weights
+            doc = {"buffers": [{"byteLength": len(binary)}],
+                   "bufferViews": [{"buffer": 0, "byteOffset": 0, "byteLength": 8},
+                                   {"buffer": 0, "byteOffset": 8, "byteLength": len(colour)},
+                                   {"buffer": 0, "byteOffset": 16, "byteLength": 8}],
+                   "images": [{"bufferView": 1, "mimeType": "image/png"}], "textures": [{"source": 0}],
+                   "materials": [{"pbrMetallicRoughness": {"baseColorTexture": {"index": 0}}}]}
+            body = json.dumps(doc).encode()
+            body += b" " * (-len(body) % 4)
+            return (struct.pack("<4sII", b"glTF", 2, 28 + len(body) + len(binary)) + struct.pack("<I4s", len(body), b"JSON")
+                    + body + struct.pack("<I4s", len(binary), b"BIN\0") + binary)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            old, new, out = (Path(tmp) / n for n in ("old.glb", "new.png", "out.glb"))
+            old.write_bytes(build(b"old"))
+            new.write_bytes(b"a longer new picture")
+            glb.repaint(old, out, {"colour": new, "orm": new})     # no roughness map: colour only
+            doc, binary = glb._load(out)
+        views = [binary[v["byteOffset"]:v["byteOffset"] + v["byteLength"]] for v in doc["bufferViews"]]
+        self.assertEqual(views, [b"\x01\x02\x03\x04" * 2, b"a longer new picture", b"\x09" * 8])
+        self.assertTrue(all(v["byteOffset"] % 4 == 0 for v in doc["bufferViews"]))
 
     def test_motions_need_the_learned_rig(self):
         for params in ({"motions": "walk"}, {"bone_names": "unity"}):

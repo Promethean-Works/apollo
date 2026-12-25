@@ -212,7 +212,8 @@ class Registry:
 def default_registry() -> Registry:
     """Every built-in provider. Third-party providers: see docs/PLUGIN_SDK.md."""
     from tools.core.providers.pixal3d import Pixal3D
-    from tools.core.providers.blender import BlenderLods, BlenderProcessor, BlenderProps, BlenderProcedural, BlenderThumbnail
+    from tools.core.providers.blender import (BlenderLods, BlenderProcessor, BlenderProps, BlenderProcedural,
+                                              BlenderRepaint, BlenderThumbnail)
     from tools.core.providers.comfyui import ComfyUI
     from tools.core.providers.godot import GodotImport
     from tools.core.providers.importer import FileImport
@@ -238,7 +239,7 @@ def default_registry() -> Registry:
     providers = [FileImport(), BlenderProcedural(), Pixal3D(), BlenderThumbnail(), BlenderProcessor(),
                  GltfInspector(), GodotImport(), Kiln3D(), Pagan(), Segan(), MfluxFlux2(), BirefNet(),
                  BlenderRigify(), TrellisCpp(), TwoD(), AceStep(), FfmpegAudio(),
-                 UnrealImport(), UnityImport(), ComfyUI(), BlenderLods(), BlenderProps(), SkinTokensRig(), KilnMotions(), PixelMatch(), BackView(), SpotFix(), Meshy()]
+                 UnrealImport(), UnityImport(), ComfyUI(), BlenderLods(), BlenderProps(), SkinTokensRig(), KilnMotions(), PixelMatch(), BackView(), SpotFix(), BlenderRepaint(), Meshy()]
     for p in providers:
         reg.register(p)
     load_plugins(reg)

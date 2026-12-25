@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import random
 import shutil
+from dataclasses import replace
 from pathlib import Path
 
 from tools.core import engines, glb, validation
@@ -24,6 +25,10 @@ SOURCES = {
     "image": ("mesh.generate.from-image", "pixal3d"),
     "import": ("source.import", "file-import"),
 }
+
+
+# Parameters that order one change to one version, never inherited by the next.
+ONE_OFF = ("fix_version", "spots", "skin_version", "skin", "skin_seed")
 
 
 def _number(p: dict, name: str, default: float | None, whole: bool = False) -> float | None:
@@ -174,24 +179,38 @@ def _unity_verdict(state: RunState, ctx: StageContext) -> StageOutput:
     return StageOutput({"report": out}, kinds={"report": "report.json"}, metadata=data["counts"])
 
 
-def _reuse_version(state: RunState, ctx: StageContext) -> StageOutput:
-    """An earlier version's processed mesh, with what a repaint needs, and its licence records."""
-    version = ctx.params["version"]
+def _take(state: RunState, ctx: StageContext, version: str, wanted: dict, needed: tuple):
+    """Copies of an earlier version's artifacts, with their licence records. The stages that made
+    them are remembered too: the disclosure has to name them, though none runs again here."""
     old = state.library.get_version(state.record["asset_id"], version)
     root = state.library.version_dir(state.record["asset_id"], version)
-    wanted = {"mesh": "process:mesh", "report": "process:report", "cameras": "source:cameras",
-              "picture": "source:picture", "picture_back": "source:picture_back"}
     files, kinds, licences = {}, {}, []
     for name, ref in wanted.items():
         art = old["artifacts"].get(ref)
         if not art:
-            if name in ("mesh", "report"):
-                raise StageFailed(f"{version} has no processed mesh to fix ({ref})")
+            if name in needed:
+                raise StageFailed(f"{version} has no {ref} to start from")
             continue
         files[name] = ctx.work_dir / f"{name}{Path(art['path']).suffix}"
         shutil.copy2(root / art["path"], files[name])
         kinds[name] = art["kind"]
         licences += [LicenceRecord.from_dict(c) for c in (art.get("licence") or {}).get("components", [])]
+    models = {a.get("provider"): a.get("model") for a in old["artifacts"].values() if a.get("model")}
+    state.record["reused_plan"] = old.get("reused_plan", []) + [
+        {**row, "model": models.get(row.get("provider"))} for row in old.get("plan", []) if row.get("provider")]
+    return old, files, kinds, licences
+
+
+# What the source stage keeps so a model can take new skins.
+_SKIN_SOURCE = {name: f"source:{name}" for name in ("shape", "shape_info", "input", "input_back")}
+
+
+def _reuse_version(state: RunState, ctx: StageContext) -> StageOutput:
+    """An earlier version's processed mesh, with what a repaint or a later skin needs."""
+    version = ctx.params["version"]
+    wanted = {"mesh": "process:mesh", "report": "process:report", "cameras": "source:cameras",
+              "picture": "source:picture", "picture_back": "source:picture_back", **_SKIN_SOURCE}
+    _, files, kinds, licences = _take(state, ctx, version, wanted, ("mesh", "report"))
     # The cameras and the pictures they name, in one file: a model not made from a picture has none.
     views: dict = {}
     if "cameras" in files and "picture" in files:
@@ -200,11 +219,88 @@ def _reuse_version(state: RunState, ctx: StageContext) -> StageOutput:
     files["views"] = ctx.work_dir / "views.json"
     files["views"].write_text(json.dumps(views), encoding="utf-8")
     kinds["views"] = "report.json"
-    # The disclosure has to name what made the mesh, though none of it runs again here.
-    models = {a.get("provider"): a.get("model") for a in old["artifacts"].values() if a.get("model")}
-    state.record["reused_plan"] = old.get("reused_plan", []) + [
-        {**row, "model": models.get(row.get("provider"))} for row in old.get("plan", []) if row.get("provider")]
     return StageOutput(files, kinds=kinds, licences=licences, metadata={"from_version": version})
+
+
+# --- skins: new paint on the same shape ------------------------------------------------------------
+
+def _skin_base(state: RunState, ctx: StageContext) -> StageOutput:
+    """The model to repaint: its finished mesh, processed mesh, saved shape and pictures."""
+    version = ctx.params["version"]
+    old = state.library.get_version(state.record["asset_id"], version)
+    gate = next((r for r in old.get("plan", []) if r["id"] == "validate"), None)
+    if gate is None:
+        raise StageFailed(f"{version} is not a model a skin can start from")
+    if not old["artifacts"].get("source:shape"):
+        raise StageFailed(f"{version} kept no shape to repaint: it was made before skins, or without a saved "
+                          "shape. Make it again from the same picture")
+    wanted = {"mesh": "process:mesh", "report": "process:report", "final": gate["inputs"]["mesh"],
+              "final_report": gate["inputs"]["processing"], **_SKIN_SOURCE}
+    _, files, kinds, licences = _take(state, ctx, version, wanted, tuple(k for k in wanted if k != "input_back"))
+    if read_json(files["shape_info"]).get("views") not in (1, 2):
+        raise StageFailed("skins need a model made from one or two pictures, not four views")
+    if ctx.params["back"] != ("input_back" in files):
+        raise StageFailed("the back_view or back_image of this run does not match the model being repainted")
+    return StageOutput(files, kinds=kinds, licences=licences, metadata={"from_version": version})
+
+
+def _skin_rig(state: RunState, ctx: StageContext) -> StageOutput:
+    """The new paint on the rigged model: mesh, weights and motions stay byte for byte."""
+    out, report = ctx.work_dir / "character.glb", ctx.work_dir / "rig.json"
+    glb.repaint(ctx.inputs["final"], out, {r: ctx.inputs[r] for r in ("colour", "orm") if r in ctx.inputs})
+    shutil.copy2(ctx.inputs["report"], report)
+    return StageOutput({"mesh": out, "report": report}, kinds={"mesh": "mesh.glb", "report": "report.json"})
+
+
+def _skin_stages(p: dict, stages: list[Stage], character: bool) -> list[Stage]:
+    """A skin of an earlier version: its pictures repainted (each approved), Pixal3D painting the saved
+    shape from them, and that paint baked onto the old UVs. Nothing is meshed or rigged again."""
+    version = str(p["skin_version"]).strip()
+    words = str(p.get("skin") or "").strip()
+    if not words:
+        raise ValueError("say what to change (skin), for example \"make the skirt gold\"")
+    if not BirefNet().detect().installed:
+        raise ValueError("skins need BiRefNet, to check the new picture still lines up with the model")
+    seed = p.get("skin_seed")
+    if seed in (None, ""):
+        seed = random.randrange(2 ** 31)
+        p["skin_seed"] = seed
+    back = _wants_back(p)
+    plan: list[Stage] = [Stage("base", builtin=_skin_base, title=f"Take the model of {version}",
+                               params={"version": version, "back": back}, marks="generated")]
+    pictures, originals = {}, {}
+    for n, (side, ref) in enumerate((("front", "base:input"), ("back", "base:input_back"))[:2 if back else 1]):
+        plan += [Stage(f"skin-{side}", capability="image.recolour", provider="flux2-back-view",
+                       title=f"Repaint the {side} picture", inputs={"image": ref}, marks="generated",
+                       params={"instruction": words, "side": side, "seed": int(seed) + n}, timeout_s=1800,
+                       approval="after"),
+                 Stage(f"{side}-cutout", capability="image.remove-background", provider="birefnet",
+                       title=f"Cut out the {side}", inputs={"image": f"skin-{side}:image"})]
+        key = "image" if side == "front" else "back"
+        pictures[key] = f"{side}-cutout:image"
+        originals["original" if side == "front" else "original_back"] = ref
+    plan.append(Stage("source", capability="mesh.repaint.shape", provider="pixal3d", title="Paint the saved shape",
+                      inputs={**pictures, **originals, "shape": "base:shape", "shape_info": "base:shape_info"},
+                      marks="generated"))
+    paint = _pixel_match(p, "pixal3d", back)
+    plan += paint
+    plan.append(Stage("process", capability="mesh.bake-paint", provider="blender-repaint", title="Bake the new paint",
+                      inputs={"mesh": "base:mesh", "report": "base:report",
+                              "paint": f"{paint[-1].id if paint else 'source'}:mesh"},
+                      marks="processed", timeout_s=1800))
+    final = "process:mesh"
+    if character:
+        textures = {r: f"process:{r}" for r in ("colour", "orm")}
+        plan.append(Stage("rig", builtin=_skin_rig, title="Put the paint on the rigged model", marks="processed",
+                          inputs={"final": "base:final", "report": "base:final_report", **textures}))
+        final = "rig:mesh"
+    # From the validation on, the pipeline is the usual one, pointed at the skinned model.
+    moved = {ref: final for ref in ("animate:mesh", "bone-names:mesh")}
+    for stage in stages[next(i for i, s in enumerate(stages) if s.id == "validate"):]:
+        plan.append(replace(stage, inputs={k: moved.get(v, v) for k, v in stage.inputs.items()},
+                            params={k: moved.get(v, v) if isinstance(v, str) else v
+                                    for k, v in stage.params.items()}))
+    return plan
 
 
 def _spot_fix_stages(p: dict, stages: list[Stage]) -> list[Stage]:
@@ -440,7 +536,10 @@ def _prop3d_tail_stages(p: dict, mesh_name: str = "mesh", start_from: str = "sou
 
 def _prop3d_stages(p: dict) -> list[Stage]:
     if p.get("fix_version"):
-        return _spot_fix_stages(p, _prop3d_stages({**p, "fix_version": None, "source": "import", "path": "-"}))
+        return _spot_fix_stages(p, _prop3d_stages({**p, "fix_version": None, "skin_version": None,
+                                                   "source": "import", "path": "-"}))
+    if p.get("skin_version"):
+        return _skin_stages(p, _prop3d_stages({**p, "skin_version": None, "source": "import", "path": "-"}), False)
     source = p.get("source") or "procedural"
     if source not in SOURCES:
         raise ValueError(f"source must be one of {', '.join(SOURCES)}")
@@ -587,6 +686,10 @@ PROP_3D = Pipeline(
         ParamSpec("max_texture_px", "Max texture size (px)", "number", 2048),
         ParamSpec("lods", "Levels of detail", "choice", "0", ["0", "1", "2", "3"],
                   help="lighter copies with 1/2, 1/4 and 1/8 of the triangles, packaged beside the model"),
+        ParamSpec("skin_version", "New skin for version", "text", None,
+                  help="e.g. v0001: new paint on that version's shape, so its rig and motions still fit"),
+        ParamSpec("skin", "What to change", "text", None, help="e.g. make the skirt gold"),
+        ParamSpec("skin_seed", "Skin seed", "number", None, help="another number draws the new picture again"),
         ParamSpec("fix_version", "Fix spots on version", "text", None,
                   help="e.g. v0001: reuse that version's mesh and repair the marked spots"),
         ParamSpec("spots", "Spots", "textarea", None,
@@ -624,7 +727,10 @@ def _character_3d_stages(p: dict) -> list[Stage]:
     """character-3d: import a mesh or make one from a picture, process it skin-safe, rig it,
     play preset motions on it, validate, engine-check, package."""
     if p.get("fix_version"):
-        return _spot_fix_stages(p, _character_3d_stages({**p, "fix_version": None, "source": "import", "path": "-"}))
+        return _spot_fix_stages(p, _character_3d_stages({**p, "fix_version": None, "skin_version": None,
+                                                         "source": "import", "path": "-"}))
+    if p.get("skin_version"):
+        return _skin_stages(p, _character_3d_stages({**p, "skin_version": None, "source": "import", "path": "-"}), True)
     height = _number(p, "target_height_m", None)
     budget = _number(p, "max_triangles", 20000, whole=True)
     texture = _number(p, "max_texture_px", 2048, whole=True)
@@ -732,6 +838,10 @@ CHARACTER_3D = Pipeline(
         ParamSpec("bone_names", "Bone names", "choice", "keep", ["keep", "unity"],
                   help="unity: names Unity's Humanoid avatar maps by itself", show_when={"provider.rig": ["skintokens"]}),
         ParamSpec("texture_format", "Texture format", "choice", "keep", ["keep", "webp"]),
+        ParamSpec("skin_version", "New skin for version", "text", None,
+                  help="e.g. v0001: new paint on that version's shape, so its rig and motions still fit"),
+        ParamSpec("skin", "What to change", "text", None, help="e.g. make the skirt gold"),
+        ParamSpec("skin_seed", "Skin seed", "number", None, help="another number draws the new picture again"),
         ParamSpec("fix_version", "Fix spots on version", "text", None,
                   help="e.g. v0001: reuse that version's mesh and repair the marked spots"),
         ParamSpec("spots", "Spots", "textarea", None,

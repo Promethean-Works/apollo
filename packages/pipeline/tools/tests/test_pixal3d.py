@@ -15,6 +15,7 @@ from unittest import mock
 from tools.core import pipelines, procs
 from tools.core import glb as glb_reader
 from tools.core import pixal3d_setup as setup
+from tools.core import pixal3d_shape_patch
 from tools.core.providers import StageContext, default_registry
 from tools.core.providers.blender import BlenderLods, BlenderProcedural, BlenderProcessor, BlenderProps
 from tools.core.providers.pixal3d import Pixal3D, face_front, has_alpha
@@ -67,6 +68,14 @@ class Pixal3DTest(unittest.TestCase):
         self.assertEqual(setup.patch_steps(patched), patched)
         with self.assertRaises(RuntimeError):
             setup.patch_steps("int main() {}")
+
+    def test_shape_patch_applies_once_or_not_at_all(self):
+        source = pixal3d_shape_patch.INCLUDE_ANCHOR + "".join(anchor for _, anchor, _ in pixal3d_shape_patch.EDITS)
+        patched = pixal3d_shape_patch.apply(source)
+        self.assertIn("PIXAL3D_LOAD_SHAPE", patched)
+        self.assertEqual(pixal3d_shape_patch.apply(patched), patched)
+        with self.assertRaises(RuntimeError):
+            pixal3d_shape_patch.apply("int main() {}")
 
     def test_a_download_with_the_wrong_checksum_is_discarded(self):
         source = self.tmp / "remote.bin"

@@ -78,6 +78,9 @@ class Pixal3D(Provider):
                     Capability("mesh.generate.from-views",
                                "Textured GLB from front and back pictures, and optionally the sides (Pixal3D multi-view)",
                                inputs={"image": "image.png", "back": "image.png", "seed": "int"},
+                               outputs={"mesh": "mesh.glb"}),
+                    Capability("mesh.repaint.shape", "Paint a saved Pixal3D shape from new pictures (skins)",
+                               inputs={"image": "image.png", "shape": "shape.bin", "shape_info": "report.json"},
                                outputs={"mesh": "mesh.glb"})]
     requirements = Requirements(
         os=("macos", "linux", "windows"), accelerators=("metal", "cuda", "rocm"),
@@ -107,6 +110,14 @@ class Pixal3D(Provider):
         return ProviderStatus(not missing, setup.COMMIT[:7], str(root), missing,
                               message="" if missing else "Pixal3D ready")
 
+    def _check_framing(self, ctx: StageContext) -> None:
+        """A new picture whose cut-out moved would slide all the paint: stop before the slow part."""
+        for old, new in (("original", "image"), ("original_back", "back")):
+            if old in ctx.inputs and new in ctx.inputs:
+                procs.run([mlx_venv_python(), VIEWS_SCRIPT, "framing", Path(ctx.inputs[old]).resolve(),
+                           Path(ctx.inputs[new]).resolve()], ctx.log, cwd=ctx.work_dir,
+                          timeout_s=ctx.timeout_s, cancelled=ctx.cancelled)
+
     def run(self, ctx: StageContext) -> StageOutput:
         status = self.detect()
         if not status.installed:
@@ -114,7 +125,12 @@ class Pixal3D(Provider):
         image = Path(ctx.inputs["image"]).resolve()
         out = (ctx.work_dir / "pixal3d.glb").resolve()
         seed = int(ctx.params.get("seed") if ctx.params.get("seed") is not None else 42)
-        both = ctx.capability == "mesh.generate.from-views"
+        repaint = ctx.capability == "mesh.repaint.shape"
+        both = "back" in ctx.inputs
+        if repaint:
+            if not setup.shape_supported():
+                raise RuntimeError("this engine build cannot repaint a saved shape; run the setup again")
+            self._check_framing(ctx)
         models = setup.mv_models_dir() if both else setup.models_dir()
         if both and not (models / setup.MANIFEST).is_file():
             raise RuntimeError("front + back weights are not installed: run " + SETUP_HINT.split(":")[0]
@@ -142,6 +158,15 @@ class Pixal3D(Provider):
                      "--pixal3d-weights", "sv", "--gss", GUIDANCE, out]
         env = os.environ.copy()
         env["PIXAL3D_STEPS"] = str(steps)
+        # The shape is kept beside every model, so it can take new skins later.
+        shape = (ctx.work_dir / "shape.bin").resolve()
+        for name in ("PIXAL3D_SAVE_SHAPE", "PIXAL3D_LOAD_SHAPE"):
+            env.pop(name, None)
+        if repaint:
+            shutil.copy2(ctx.inputs["shape"], shape)
+            env["PIXAL3D_LOAD_SHAPE"] = str(shape)
+        elif setup.shape_supported():
+            env["PIXAL3D_SAVE_SHAPE"] = str(shape)
         if sys.platform == "linux":
             env["LD_LIBRARY_PATH"] = os.pathsep.join(
                 filter(None, [str(setup.cli_path().parent), env.get("LD_LIBRARY_PATH")]))
@@ -164,6 +189,18 @@ class Pixal3D(Provider):
             extra_kinds = {"raw": "mesh.unturned", "cameras": "cameras.json",
                            **{name: "image.png" for name in pictures}}
         face_front(out)
+        if shape.is_file():
+            # What a skin needs: the shape, how it was made, and the pictures that made it.
+            info = ctx.work_dir / "shape.json"
+            info.write_text(json.dumps({"seed": seed, "steps": steps, "views": 1 if not both else
+                                        2 + 2 * ("right" in ctx.inputs)}), encoding="utf-8")
+            extra.update(shape=shape, shape_info=info)
+            extra_kinds.update(shape="shape.bin", shape_info="report.json")
+            for name, given in (("input", "image"), ("input_back", "back")):
+                if given in ctx.inputs:
+                    extra[name] = ctx.work_dir / f"{name}.png"
+                    shutil.copy2(ctx.inputs[given], extra[name])
+                    extra_kinds[name] = "image.png"
         return StageOutput(
             {"mesh": out, **extra}, kinds={"mesh": "mesh.glb", **extra_kinds}, model="pixal3d-q8_0-v1" if both else "pixal3d-sv-q8_0-v1", seed=seed,
             metadata={"engine_commit": setup.COMMIT, "weights_revision": setup.MV_REVISION if both else setup.WEIGHTS_REVISION,

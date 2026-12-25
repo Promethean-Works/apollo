@@ -42,10 +42,24 @@ def brush_prompt(instruction: str) -> str:
             "rest of the picture, and keep everything else unchanged.")
 
 
+def skin_prompt(instruction: str, side: str) -> str:
+    """The change, and everything that must stay: the new paint goes onto the old shape, so a moved
+    arm or an added strap paints onto thin air."""
+    words = " ".join(str(instruction or "").split())[:500].strip().rstrip(".")
+    if not words:
+        raise ValueError("say what to change (skin)")
+    view = "the back view of the same subject" if side == "back" else "the same subject"
+    return (f"Change only this: {words}. This is {view}. Keep everything else exactly the same: the same pose, "
+            "the same face, the same proportions, the same parts and shapes, the same position and size in the "
+            "frame, the same plain background and the same lighting. Do not add or remove any part.")
+
+
 class BackView(MfluxFlux2):
     id = "flux2-back-view"
     name = "FLUX.2 Klein views"
     capabilities = [Capability("image.draw-back", "Draw the back of a subject from its front picture",
+                               inputs={"image": "image.png", "seed": "int"}, outputs={"image": "image.png"}),
+                    Capability("image.recolour", "Change the colours and materials of a subject, keeping its shape",
                                inputs={"image": "image.png", "seed": "int"}, outputs={"image": "image.png"}),
                     Capability("image.brush", "Redraw only the painted part of a picture",
                                inputs={"image": "image.png", "mask": "image.png", "seed": "int"},
@@ -64,6 +78,8 @@ class BackView(MfluxFlux2):
         seed = int(ctx.params.get("seed") or 3)
         if ctx.capability == "image.brush":
             return self._brush(ctx, seed)
+        if ctx.capability == "image.recolour":
+            return self._recolour(ctx, seed)
         reference = ctx.work_dir / "reference.png"
         side = ctx.capability == "image.draw-side"
         out = ctx.work_dir / ("right.png" if side else "back.png")
@@ -78,6 +94,20 @@ class BackView(MfluxFlux2):
             raise RuntimeError("the view was not drawn; see the log")
         return StageOutput({"image": out}, kinds={"image": "image.png"}, model="FLUX.2-klein-4B", seed=seed,
                            metadata={"steps": 4})
+
+    def _recolour(self, ctx: StageContext, seed: int) -> StageOutput:
+        prompt = skin_prompt(ctx.params.get("instruction"), ctx.params.get("side") or "front")
+        reference, out = ctx.work_dir / "reference.png", ctx.work_dir / "skin.png"
+        run = {"cwd": ctx.work_dir, "timeout_s": ctx.timeout_s, "cancelled": ctx.cancelled}
+        procs.run([mlx_venv_python(), SCRIPT, "grey", ctx.inputs["image"], reference], ctx.log, **run)
+        env = default_ai_env()
+        env["HF_HUB_OFFLINE"] = "1"
+        procs.run([mflux_bin(EDIT_BINARY), "--image-paths", reference, "--prompt", prompt, "--seed", str(seed),
+                   "--steps", "4", "--output", out], ctx.log, env=env, **run)
+        if not out.exists():
+            raise RuntimeError("the new picture was not drawn; see the log")
+        return StageOutput({"image": out}, kinds={"image": "image.png"}, model="FLUX.2-klein-4B", seed=seed,
+                           metadata={"instruction": ctx.params.get("instruction")})
 
     def _brush(self, ctx: StageContext, seed: int) -> StageOutput:
         prompt = brush_prompt(ctx.params.get("instruction"))

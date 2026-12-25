@@ -15,6 +15,9 @@ Version 2.0 (the same text as Apollo's `LICENSE`):
   cameras, grey backdrop and back-view wording.
 - `packages/pipeline/tools/core/ai_scripts/spot_fix/spot_fix.py`: `spot_fix.py`, with `weld` and
   `vertex_normals` from `surface_calm.py` (changes listed in the file).
+- `packages/pipeline/tools/core/pixal3d_shape_patch.py`: the shape save and reuse patch for pixal3d.cpp.
+- Skins (`_skin_stages` in `pipelines.py`, the skin prompt in `providers/back_view.py`, the framing
+  check in `ai_scripts/views.py`): the flow, wording and tolerance of `viewer/skins_api.py`.
 
 Its NOTICE file:
 

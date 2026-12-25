@@ -2,6 +2,7 @@
 
     views.py rig <front.png> <back.png> <engine views folder> <paint folder> [<right.png> [<left.png>]]
     views.py grey <cutout.png> <out.png>
+    views.py framing <old cutout.png> <new cutout.png>
     views.py brush-guide <picture> <stroke.png> <guide.png>
     views.py brush-paste <picture> <stroke.png> <drawn.png> <out.png>
 
@@ -119,7 +120,31 @@ def brush_paste(picture: Path, stroke: Path, drawn: Path, out: Path) -> None:
     Image.composite(Image.open(drawn).convert("RGB").resize(base.size, Image.LANCZOS), base, feathered).save(out)
 
 
+# A skin paints the new picture onto the old shape, so its cut-out has to sit where the old one did.
+# The tolerance (a share of the picture) is image-to-3dlab's (viewer/skins_api.py).
+FRAMING_TOLERANCE = 0.02
+
+
+def framing(old: Path, new: Path) -> None:
+    boxes = []
+    for path in (old, new):
+        rgba = cut_out(path)
+        box = rgba.getchannel("A").point(lambda v: 255 if v > 128 else 0).getbbox()
+        if not box:
+            raise SystemExit(f"{path.name}: the cut-out is empty")
+        boxes.append((box[0] / rgba.width, box[1] / rgba.height, box[2] / rgba.width, box[3] / rgba.height))
+    drift = max(abs(a - b) for a, b in zip(*boxes))
+    print(f"FRAMING drift {drift:.4f}")
+    if drift > FRAMING_TOLERANCE:
+        raise SystemExit(f"the new picture's cut-out is {drift:.0%} off the original's, so the paint would slide: "
+                         "a light part may have been lost to the background, or the pose moved. "
+                         "Try again with another seed (skin_seed) or other words")
+
+
 def main(argv: list[str]) -> int:
+    if argv[0] == "framing":
+        framing(Path(argv[1]), Path(argv[2]))
+        return 0
     if argv[0] == "brush-guide":
         brush_guide(*(Path(a) for a in argv[1:4]))
         return 0

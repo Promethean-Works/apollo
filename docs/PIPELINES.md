@@ -168,6 +168,21 @@ picture with the painted area flat grey, and only that area is pasted back. It t
 per stroke on a 16 GB Mac, and may not draw what was asked: look before approving. In the studio,
 "Brush the picture" on a version.
 
+## 2h. Skins
+
+`skin_version` + `skin` ("make the boots white") repaints a finished model without changing its shape:
+`base` (its mesh, final model, saved shape and pictures) → `skin-front` (`image.recolour`, FLUX.2
+edit, waits for approval) → `front-cutout` (and the same for the back) → `source`
+(`mesh.repaint.shape`: Pixal3D paints the saved shape from the new pictures) → `pixel-match` →
+`process` (`mesh.bake-paint`: that paint onto the old UVs) → `rig` (characters: the old rigged model
+with the new textures) → the usual validate, engine check and package.
+
+Nothing is meshed or rigged again: only the colour and roughness/metalness textures change. The shape
+is saved by a patched `trellis-cli` (`source:shape`), so models made before this have none. A new
+picture whose cut-out moved more than 2 % stops the run before painting; try another `skin_seed`.
+Not for four-view models, imported files or prop sheets. `skin_*`, `fix_version` and `spots` are not
+carried into later revisions.
+
 ## 3. Planned pipelines
 
 | Pipeline | Stages (summary) | Status |

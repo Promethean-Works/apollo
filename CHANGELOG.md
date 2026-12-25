@@ -14,6 +14,10 @@
   from the picture, fill a hole or smooth bumps. The result is a new version (`fix_version`, `spots`).
 - Picture brush: paint over part of the front or back picture, say what belongs there, and only that
   part is redrawn (`brushes`). The run waits for approval before it builds a model from it.
+- Skins: new paint on a finished character or prop with the same shape ("New skin", `skin_version`,
+  `skin`). You approve each repainted picture; the new paint is baked onto the old UVs, so the mesh,
+  rig and motions are unchanged. Works on models made after this change from one or two pictures;
+  run `python -m tools.core.pixal3d_setup` again to rebuild the engine.
 - Processing records where it moved the mesh (`placement` in its report).
 
 ### Fixed

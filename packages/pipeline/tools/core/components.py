@@ -18,9 +18,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from tools.core import hunyuan_setup as hunyuan
-from tools.core import kiln_setup, locate, optin, system_packages
+from tools.core import kiln_setup, locate, optin, segment, system_packages
 from tools.core import pixal3d_setup as pixal
 from tools.core import realesrgan_setup as esrgan
+from tools.core.providers import pixelize
 from tools.core.storage import FileLock
 from tools.lib.ai_defaults import ai_env_dir, autorig_py, hf_hub_cache, kiln_home, kiln_tools, mlx_venv_python
 
@@ -28,6 +29,9 @@ HEADROOM_GB = 2      # free space kept beyond a download
 FLUX = ("black-forest-labs/FLUX.2-klein-4B", "e7b7dc27f91deacad38e78976d1f2b499d76a294",
         ["tokenizer/*", "transformer/*", "text_encoder/*", "vae/*"])
 BIREFNET = ("ZhengPeng7/BiRefNet", "ee8863f3d5a45cee9a24359528309b5b8b8ced06", None)
+SAM2 = (segment.REPO, segment.REVISION, segment.FILES)
+XPIXEL = (pixelize.REPO, pixelize.REVISION, [pixelize.LORA, "README.md"])
+HUB = {"flux2-klein": FLUX, "birefnet": BIREFNET, "sam2": SAM2, "xpixel": XPIXEL}   # Hugging Face downloads
 # import name -> pip name, for the AI environment the picture tools run in.
 PYTHON = {"numpy": "numpy", "PIL": "pillow", "scipy": "scipy", "cv2": "opencv-python-headless",
           "torch": "torch", "transformers": "transformers", "timm": "timm", "kornia": "kornia",
@@ -113,14 +117,18 @@ def _snapshot(repo: str, revision: str) -> Path:
 
 def _hub_models() -> list[Component]:
     out = []
-    for cid, name, purpose, (repo, revision, _), size, licence, probe in (
+    for cid, name, purpose, (repo, revision, _), size, licence, probe, needs in (
             ("flux2-klein", "FLUX.2 klein 4B", "draws concept, back and skin pictures", FLUX, 15.0, "Apache-2.0",
-             "transformer/diffusion_pytorch_model.safetensors"),
-            ("birefnet", "BiRefNet", "removes picture backgrounds", BIREFNET, 0.9, "MIT", "model.safetensors")):
+             "transformer/diffusion_pytorch_model.safetensors", []),
+            ("birefnet", "BiRefNet", "removes picture backgrounds", BIREFNET, 0.9, "MIT", "model.safetensors", []),
+            ("sam2", "SAM 2.1 large", "finds where each animation part sits on a 2D picture", SAM2, 0.9, "Apache-2.0",
+             "model.safetensors", []),
+            ("xpixel", "XPixel (pixel-art LoRA)", "redraws a picture as true pixel art", XPIXEL, 0.1,
+             "CC-BY-SA-4.0 (credit required, share alike)", pixelize.LORA, ["flux2-klein"])):
         folder = _snapshot(repo, revision)
         here = (folder / probe).is_file()
         out.append(Component(cid, name, "model", purpose, licence, f"https://huggingface.co/{repo}", size, here,
-                             str(folder), None, ["python-packages"], "" if here else "weights not downloaded",
+                             str(folder), None, ["python-packages", *needs], "" if here else "weights not downloaded",
                              installable=True,
                              hint="Kept in the Hugging Face cache, which other programs share: remove it there."))
     return out
@@ -254,8 +262,8 @@ def _command(c: Component) -> list[str]:
         return [sys.executable, "-u", "-m", "tools.core.realesrgan_setup", "--yes"]
     if c.id == "hunyuan3d":
         return [sys.executable, "-u", "-m", "tools.core.hunyuan_setup", "--yes"]
-    if c.id in ("flux2-klein", "birefnet"):
-        repo, revision, patterns = FLUX if c.id == "flux2-klein" else BIREFNET
+    if c.id in HUB:
+        repo, revision, patterns = HUB[c.id]
         code = ("import sys; from huggingface_hub import snapshot_download; "
                 f"print(snapshot_download({repo!r}, revision={revision!r}, allow_patterns={patterns!r}))")
         return [mlx_venv_python(), "-u", "-c", code]
@@ -295,7 +303,7 @@ def install(component_id: str) -> Component:
             raise RuntimeError(f"{c.name} needs {c.size_gb:g} GB and {free:.0f} GB is free")
     env = os.environ.copy()
     env["HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK"] = "1"     # brew must not upgrade other programs
-    if c.id in ("flux2-klein", "birefnet"):
+    if c.id in HUB:
         env.pop("HF_HUB_OFFLINE", None)
         env.pop("HF_HOME", None)          # the cache the providers read
     # One install at a time: two would write the same files and build the same engine.

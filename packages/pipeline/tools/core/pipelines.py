@@ -28,7 +28,7 @@ SOURCES = {
 
 
 # Parameters that order one change to one version, never inherited by the next.
-ONE_OFF = ("fix_version", "spots", "skin_version", "skin", "skin_seed", "graft_version", "neck_cut")
+ONE_OFF = ("fix_version", "spots", "skin_version", "skin", "skin_seed", "graft_version", "neck_cut", "parts_version", "parts")
 
 
 def _number(p: dict, name: str, default: float | None, whole: bool = False) -> float | None:
@@ -1118,7 +1118,318 @@ PROP_SHEET_3D = Pipeline(
     ],
     build=_prop_sheet_stages, main_artifact="props:prop_01")
 
-PIPELINES: dict[str, Pipeline] = {p.id: p for p in (PROP_3D, PROP_3D_FROM_BRIEF, PROP_SHEET_3D, CHARACTER_3D)}
+# --- sprite-2d -------------------------------------------------------------------------------------
+
+def _validate_sprites(state: RunState, ctx: StageContext) -> StageOutput:
+    r = validation.Report("sprite-2d", str(ctx.inputs["report"]))
+    colours, clear = ctx.params["colours"], ctx.params["transparent"]
+    for s in read_json(ctx.inputs["report"])["sprites"]:
+        name = s["name"]
+        r.add(f"{name}.drawn", f"{name}: has something in it", "error", "pass" if s["shown_share"] > 0 else "fail",
+              s["shown_share"], "more than 0")
+        if clear:
+            # A sprite that fills its box edge to edge (a tile, a card) is fine; say so, do not fail it.
+            r.add(f"{name}.clear", f"{name}: has see-through pixels", "warning",
+                  "pass" if s["clear_share"] > 0 else "fail", s["clear_share"], "more than 0",
+                  "" if s["clear_share"] > 0 else "nothing was cut out around it")
+        if colours:
+            r.add(f"{name}.colours", f"{name}: colour limit", "error",
+                  "pass" if s["colours"] <= colours else "fail", s["colours"], f"at most {colours}")
+        r.add(f"{name}.size", f"{name}: size", "info", "pass", f"{s['width']}x{s['height']}")
+    for n, grid in enumerate(read_json(ctx.inputs["report"]).get("grids", []), 1):
+        r.add(f"picture{n}.grid", f"Picture {n}: real pixels from its grid", "warning", "pass" if grid else "fail",
+              f"blocks of {grid['pitch_x']:.1f} px" + (", grid lines follow the edges" if grid["drifting"] else "")
+              if grid else "no grid found", "a pixel grid",
+              "" if grid else "shrunk to the size asked for instead: these are not the painted pixels")
+    out = ctx.work_dir / "validation.json"
+    out.write_text(json.dumps(r.to_dict(), indent=2), encoding="utf-8")
+    state.record["validation"] = {"profile": "sprite-2d", "passed": r.passed, "counts": r.counts(),
+                                  "report": out.relative_to(state.version_dir).as_posix()}
+    if not r.passed:
+        raise StageFailed("validation failed: see the report")
+    return StageOutput({"report": out}, kinds={"report": "report.json"}, metadata=r.counts())
+
+
+def _sprite_preview(state: RunState, ctx: StageContext) -> StageOutput:
+    """The library's thumbnail: the atlas itself."""
+    out = ctx.work_dir / "preview.png"
+    shutil.copy2(ctx.inputs["atlas"], out)
+    return StageOutput({"png": out}, kinds={"png": "image.png"})
+
+
+def _package_sprites(state: RunState, ctx: StageContext) -> StageOutput:
+    record = state.record
+    asset = state.library.get(record["asset_id"])
+    engine = record["params"].get("engine") or asset.get("engine", "godot")
+    name = slug(asset["name"])
+    pkg = ctx.work_dir / name
+    pkg.mkdir(parents=True)
+    files, kinds = {}, {}
+    for art in record["artifacts"].values():
+        if art["stage"] == "sprites" and art["name"] != "report":
+            fname = {"atlas_map": "atlas.json", "atlas": "atlas.png"}.get(
+                art["name"], f"{art['name'][:-4]}.svg" if art["kind"] == "image.svg" else f"{art['name']}.png")
+            files[art["name"]] = pkg / fname
+            shutil.copy2(state.version_dir / art["path"], files[art["name"]])
+            kinds[art["name"]] = art["kind"]
+    files["validation"] = pkg / "validation.json"
+    shutil.copy2(state.version_dir / record["validation"]["report"], files["validation"])
+    main = record["artifacts"]["sprites:atlas"]
+    files["licences"] = pkg / "LICENSES.md"
+    files["licences"].write_text(_licences_md(record, main), encoding="utf-8")
+    manifest = {"schema": "apollo.asset-manifest/1", "exported_at": now(), "engine": engine,
+                "asset": {k: asset[k] for k in ("id", "name", "category", "brief", "tags")},
+                "version": record["version"], "parent": record.get("parent"), "pipeline": record["pipeline"],
+                "params": record["params"], "plan": record["plan"], "artifacts": record["artifacts"],
+                "validation": record.get("validation"), "licence": main.get("licence"),
+                "files": {k: p.name for k, p in files.items()}}
+    files["manifest"] = pkg / f"{name}.asset-manifest.json"
+    files["manifest"].write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+    dest = state.library.asset_dir(record["asset_id"]) / "exports" / engine / record["version"]
+    if dest.exists():
+        shutil.rmtree(dest)
+    shutil.copytree(pkg, dest / name)
+    return StageOutput(files, kinds={**kinds, "manifest": "report.json", "licences": "text.markdown",
+                                     "validation": "report.json"}, metadata={"export_dir": str(dest / name)})
+
+
+def _ranged(p: dict, name: str, default: int | None, low: int, high: int) -> int | None:
+    n = _number(p, name, default, whole=True)
+    if n is not None and not low <= n <= high:
+        raise ValueError(f"{name} must be between {low} and {high}, not {n}")
+    return n
+
+
+def _shares(value, count: int, what: str) -> list[float]:
+    numbers = [float(v) for v in value]
+    if len(numbers) != count or not all(0 <= v <= 1 for v in numbers):
+        raise ValueError(f"{what} must be {count} numbers from 0 to 1")
+    return numbers
+
+
+def _animation_parts(p: dict) -> list[dict] | None:
+    """The parts to draw on their own: [{"name", "box": [x0, y0, x1, y1]}] with the box as shares of
+    the whole picture. Optional: "describe" (what to draw), "seed", "pivot" [x, y], "from" (a version
+    to reuse the drawing of) and "place" {"cx", "cy", "size", "angle"}."""
+    given = p.get("parts")             # a version keeps a list; one typed into the form is still text
+    if not given or (isinstance(given, str) and not given.strip()):
+        return None
+    shape = 'parts must be a list like [{"name": "arm", "box": [0.1, 0.2, 0.4, 0.6]}]'
+    try:
+        given = json.loads(given) if isinstance(given, str) else given
+        parts = []
+        for m in given:
+            name = slug(str(m["name"]))
+            part = {"name": name, "box": _shares(m["box"], 4, f"{name}: box")}
+            if part["box"][0] >= part["box"][2] or part["box"][1] >= part["box"][3]:
+                raise ValueError(f"{name}: a box needs x0 < x1 and y0 < y1")
+            if m.get("describe"):
+                part["describe"] = str(m["describe"])[:300]
+            if m.get("seed") not in (None, ""):
+                part["seed"] = int(m["seed"])
+            if m.get("pivot"):
+                part["pivot"] = _shares(m["pivot"], 2, f"{name}: pivot")
+            if m.get("from"):
+                part["from"] = str(m["from"])
+            if m.get("place"):
+                place = {k: float(m["place"][k]) for k in ("cx", "cy", "size", "angle")}
+                if not (-0.5 <= place["cx"] <= 1.5 and -0.5 <= place["cy"] <= 1.5 and 0.01 <= place["size"] <= 2
+                        and -360 <= place["angle"] <= 360):
+                    raise ValueError(f"{name}: its place is out of range")
+                part["place"] = place
+            parts.append(part)
+    except json.JSONDecodeError:
+        raise ValueError(shape) from None
+    except (KeyError, TypeError):
+        raise ValueError(shape) from None
+    names = [m["name"] for m in parts]
+    if not parts or len(parts) > 24 or len(set(names)) != len(names) or {"atlas", "report", "assembled", "placement"} & set(names):
+        raise ValueError("give 1 to 24 parts, each with its own name (not atlas, report, assembled or placement)")
+    return parts
+
+
+def _part_drawing(name: str):
+    """Reuse a part an earlier version drew, so moving one does not draw it again."""
+    def run(state: RunState, ctx: StageContext) -> StageOutput:
+        version = ctx.params["version"]
+        _, files, kinds, licences = _take(state, ctx, version, {"image": f"part-cut-{name}:image"}, ("image",))
+        return StageOutput(files, kinds=kinds, licences=licences, metadata={"from_version": version})
+    return run
+
+
+def _parts_base(state: RunState, ctx: StageContext) -> StageOutput:
+    """The whole picture of an earlier 2D version, to make its parts from."""
+    version = ctx.params["version"]
+    old = state.library.get_version(state.record["asset_id"], version)
+    ref = next((r for r in ("base:picture", "cutout-1:image") if r in old["artifacts"]), None)
+    if ref is None or "cutout-2:image" in old["artifacts"]:
+        raise StageFailed(f"parts are made from a version with one picture and a removed background, not {version}")
+    _, files, kinds, licences = _take(state, ctx, version, {"picture": ref}, ("picture",))
+    return StageOutput(files, kinds=kinds, licences=licences, metadata={"from_version": version})
+
+
+def _sprite_stages(p: dict) -> list[Stage]:
+    """A description or a picture -> cut out -> sprites and an atlas -> validated, packaged."""
+    parts = _animation_parts(p)
+    again = str(p.get("parts_version") or "").strip()
+    source = "again" if again else p.get("source") or "prompt"
+    if source not in ("prompt", "import", "again"):
+        raise ValueError(f"source must be prompt or import, not {source!r}")
+    for name, choices, default in (("background", ("transparent", "keep"), "transparent"),
+                                   ("split", ("no", "yes"), "no"), ("style", ("smooth", "pixel"), "smooth"),
+                                   ("shape", ("tight", "square"), "tight"),
+                                   ("svg", ("no", "yes"), "no")):
+        if (p.get(name) or default) not in choices:
+            raise ValueError(f"{name} must be one of {', '.join(choices)}, not {p[name]!r}")
+    clear = (p.get("background") or "transparent") == "transparent"
+    split = (p.get("split") or "no") == "yes"
+    if split and not clear:
+        raise ValueError("splitting into separate sprites needs a transparent background")
+    pixel = (p.get("style") or "smooth") == "pixel"
+    size = _ranged(p, "size", None, 8, 4096)
+    if parts and not again:
+        raise ValueError("make the whole picture first, then its parts: give parts_version")
+    if parts and (split or not clear or pixel):
+        raise ValueError("animation parts are for smooth art with a transparent background, without splitting")
+    colours = _ranged(p, "colours", None, 2, 256)
+    redraw = (p.get("redraw") or "no") == "yes" and pixel
+    canvas = str(p.get("pixel_canvas") or "64")
+    if (p.get("redraw") or "no") not in ("no", "yes") or canvas not in ("32", "64", "96", "128"):
+        raise ValueError("redraw must be no or yes, and pixel_canvas 32, 64, 96 or 128")
+    block = _number(p, "block", None)
+    if block is not None and not 2 <= block <= 128:
+        raise ValueError(f"block must be between 2 and 128, not {block}")
+    padding = _ranged(p, "padding", 2, 0, 256)
+
+    stages: list[Stage] = []
+    pictures: list[str] = []
+    if again:
+        stages.append(Stage("base", builtin=_parts_base, title=f"Take the picture of {again}",
+                            params={"version": again}, marks="generated"))
+        pictures.append("base:picture")
+    elif source == "prompt":
+        prompt = str(p.get("prompt") or p.get("brief") or "").strip()
+        if not prompt:
+            raise ValueError("say what to draw (prompt)")
+        count = _ranged(p, "variations", 1, 1, 8)
+        seed = p.get("seed")
+        if seed in (None, ""):
+            seed = random.randrange(2 ** 31)
+        p["seed"] = seed
+        shape = {k: _ranged(p, f"image_{k}", 768, 256, 2048) for k in ("width", "height")}
+        for n in range(1, count + 1):
+            stages.append(Stage(f"draw-{n}", capability="image.generate", provider="mflux-flux2",
+                                title=f"Draw picture {n}", marks="generated", timeout_s=1800,
+                                params={"prompt": prompt, "seed": int(seed) + n - 1, **shape,
+                                        "steps": _ranged(p, "image_steps", 4, 1, 50)}))
+            pictures.append(f"draw-{n}:image")
+    else:
+        stages.append(Stage("reference", capability="source.import", provider="file-import", title="Import the picture",
+                            params={"path": _required(p, "image", "a picture"),
+                                    "licence": p.get("image_licence") or "unknown",
+                                    "licence_note": p.get("licence_note") or ""}, marks="generated"))
+        pictures.append("reference:source")
+    if redraw and not again:
+        for n, ref in enumerate(pictures, 1):
+            stages.append(Stage(f"pixelize-{n}", capability="image.pixelize", provider="mflux-pixelize",
+                                title=f"Redraw picture {n} as pixel art", inputs={"image": ref}, marks="generated",
+                                timeout_s=1800, params={"canvas": int(canvas), "seed": int(p.get("seed") or 1)}))
+            pictures[n - 1] = f"pixelize-{n}:image"
+    if clear and not again:
+        for n, ref in enumerate(pictures, 1):
+            stages.append(Stage(f"cutout-{n}", capability="image.remove-background", provider="birefnet",
+                                title=f"Remove the background of picture {n}", inputs={"image": ref},
+                                marks="generated"))
+            pictures[n - 1] = f"cutout-{n}:image"
+    inputs: dict[str, str] = {f"image_{n}": ref for n, ref in enumerate(pictures, 1)}
+    if parts:
+        # Each part is drawn whole from the whole picture, then fitted back into its box.
+        for n, part in enumerate(parts, 1):
+            name = part["name"]
+            if part.get("from"):
+                stages.append(Stage(f"part-cut-{name}", builtin=_part_drawing(name), marks="generated",
+                                    title=f"Take {name} of {part['from']}", params={"version": part["from"]}))
+                continue
+            seed = part.get("seed", int(p.get("seed") or 1) + n)
+            stages.append(Stage(f"part-{name}", capability="image.part", provider="mflux-part", title=f"Draw {name}",
+                                inputs={"image": pictures[0]}, marks="generated", timeout_s=1800,
+                                params={"what": part.get("describe") or name.replace("-", " "), "seed": seed}))
+            stages.append(Stage(f"part-cut-{name}", capability="image.remove-background", provider="birefnet",
+                                title=f"Remove the background of {name}", inputs={"image": f"part-{name}:image"},
+                                marks="generated"))
+        stages.append(Stage("place", capability="image.place-parts", provider="place-parts",
+                            title="Put the parts in place", marks="processed", timeout_s=1800, params={"parts": parts},
+                            inputs={"reference": pictures[0],
+                                    **{f"part_{m['name']}": f"part-cut-{m['name']}:image" for m in parts}}))
+        inputs = {"placement": "place:placement"}
+    stages += [
+        Stage("sprites", capability="image.sprites", provider="sprite-process", title="Make the sprites",
+              inputs=inputs, marks="processed", timeout_s=900,
+              params={"transparent": clear, "split": split, "size": size, "pixel": pixel, "colours": colours,
+                      "padding": padding, "square": (p.get("shape") or "tight") == "square",
+                      "svg": (p.get("svg") or "no") == "yes", "block": block if pixel and not redraw else None,
+                      "lattice": 8 if redraw else None}),
+        Stage("preview", builtin=_sprite_preview, title="Preview", inputs={"atlas": "sprites:atlas"}),
+        Stage("validate", builtin=_validate_sprites, title="Check the sprites", marks="validated",
+              inputs={"report": "sprites:report"}, params={"colours": colours, "transparent": clear},
+              approval="after"),
+        Stage("package", builtin=_package_sprites, title="Package the sprites", inputs={"report": "validate:report"},
+              marks="exported", approval="before"),
+    ]
+    return stages
+
+
+_PICTURE_LICENCES = ["unknown", "not-applicable", "commercial-clear", "conditional", "non-commercial"]
+
+SPRITE_2D = Pipeline(
+    id="sprite-2d", title="2D image or sprite", category="sprite",
+    description="Sprites, icons and other 2D pictures: draw from a description or bring a picture, cut out the "
+                "background, resize or make pixel art, split a sheet, and pack an atlas. No engine import check.",
+    params=[
+        ParamSpec("source", "Where the picture comes from", "choice", "prompt", ["prompt", "import"],
+                  "prompt: drawn from your description · import: a picture you have"),
+        ParamSpec("prompt", "What to draw", "textarea", None, show_when={"source": ["prompt"]},
+                  help="describe the subject and the style, e.g. a red potion bottle, flat cartoon icon"),
+        ParamSpec("variations", "Variations", "number", 1, help="1 to 8 pictures of the same description",
+                  show_when={"source": ["prompt"]}),
+        ParamSpec("seed", "Seed", "number", 1, show_when={"source": ["prompt"]}),
+        ParamSpec("image_width", "Drawing width (px)", "number", 768, show_when={"source": ["prompt"]}),
+        ParamSpec("image_height", "Drawing height (px)", "number", 768, show_when={"source": ["prompt"]}),
+        ParamSpec("image_steps", "Drawing steps", "number", 4, show_when={"source": ["prompt"]}),
+        ParamSpec("image", "Picture", "file", None, show_when={"source": ["import"]}),
+        ParamSpec("image_licence", "Picture's licence", "choice", "unknown", _PICTURE_LICENCES,
+                  show_when={"source": ["import"]}),
+        ParamSpec("background", "Background", "choice", "transparent", ["transparent", "keep"],
+                  help="keep: for full pictures such as cards and backgrounds"),
+        ParamSpec("split", "Split into separate sprites", "choice", "no", ["no", "yes"],
+                  help="for a sheet of items with space between them"),
+        ParamSpec("style", "Art style", "choice", "smooth", ["smooth", "pixel"],
+                  help="pixel: finds the painted pixel grid and keeps one real pixel per block; "
+                       "ask for pixel art in your description"),
+        ParamSpec("redraw", "Redraw as pixel art (model)", "choice", "no", ["no", "yes"], show_when={"style": ["pixel"]},
+                  help="a model repaints the picture, smooth or not, on an exact pixel grid; needs XPixel "
+                       "(Models and dependencies) and Apple Silicon"),
+        ParamSpec("pixel_canvas", "Pixel canvas", "choice", "64", ["32", "64", "96", "128"],
+                  show_when={"style": ["pixel"], "redraw": ["yes"]},
+                  help="real pixels along the picture's longest side; the subject fills part of it"),
+        ParamSpec("block", "Block size (px)", "number", None, show_when={"style": ["pixel"]},
+                  help="empty finds it; if the result looks wrong, give how wide one painted block is"),
+        ParamSpec("size", "Longest side (px)", "number", None,
+                  help="empty keeps the size; pixel art with a grid keeps its own pixels and ignores this"),
+        ParamSpec("svg", "Also as SVG", "choice", "no", ["no", "yes"],
+                  help="flat colour shapes; with separate or marked parts, one file with a group per part"),
+        ParamSpec("parts", "Animation parts (JSON)", "textarea", None,
+                  help="usually made with 'Animation parts' on a finished version: each is drawn whole on its own"),
+        ParamSpec("parts_version", "Parts of version", "text", None,
+                  help="e.g. v0001: that version's whole picture, without drawing it again"),
+        ParamSpec("colours", "Colour limit", "number", None, help="2 to 256; one palette for the whole set"),
+        ParamSpec("padding", "Margin (px)", "number", 2),
+        ParamSpec("shape", "Canvas", "choice", "tight", ["tight", "square"]),
+    ],
+    build=_sprite_stages, main_artifact="sprites:atlas")
+
+PIPELINES: dict[str, Pipeline] = {p.id: p for p in (PROP_3D, PROP_3D_FROM_BRIEF, PROP_SHEET_3D, CHARACTER_3D,
+                                                    SPRITE_2D)}
 
 
 def get(pipeline_id: str) -> Pipeline:

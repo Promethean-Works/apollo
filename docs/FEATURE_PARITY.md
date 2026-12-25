@@ -45,7 +45,8 @@ reading the code, not from new runs.
 | Provenance and licence record | yes | yes, with gates and deny list | none |
 
 Apollo already has what AssetFurnace lacks: approval gates, asset versions, engine import checks
-(Godot, Unreal, Unity), audio, 2D and projects.
+(Godot, Unreal, Unity) and projects. (It has providers for audio and 2D work, but had no pipeline
+for either; 2D got one on 2026-12-25.)
 
 ## Progress (2026-12-25, branch `feat/feature-parity`)
 
@@ -95,5 +96,5 @@ are its own release files, so Windows and Linux need Apollo to compile or host b
 
 ## "More"
 
-Not yet defined. Candidates already on `docs/ROADMAP.md`: audio, 2D sprites and textures, remote
-providers, Steam AI disclosure.
+Started: 2D images and sprites (PIPELINES §2m). Candidates still open from `docs/ROADMAP.md`:
+audio, textures, remote providers, Steam AI disclosure.

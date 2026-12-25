@@ -219,6 +219,9 @@ class Registry:
 def default_registry() -> Registry:
     """Every built-in provider. Third-party providers: see docs/PLUGIN_SDK.md."""
     from tools.core.providers.hero import HeadCrop, HeadGraft
+    from tools.core.providers.parts import DrawPart, PlaceParts
+    from tools.core.providers.pixelize import Pixelize
+    from tools.core.providers.sprite import SpriteProcess
     from tools.core.providers.hunyuan import Hunyuan3D
     from tools.core.providers.pixal3d import Pixal3D
     from tools.core.providers.blender import (BlenderLods, BlenderProcessor, BlenderProps, BlenderProcedural,
@@ -248,7 +251,7 @@ def default_registry() -> Registry:
     providers = [FileImport(), BlenderProcedural(), Pixal3D(), Hunyuan3D(), BlenderThumbnail(), BlenderProcessor(),
                  GltfInspector(), GodotImport(), Kiln3D(), Pagan(), Segan(), MfluxFlux2(), BirefNet(),
                  BlenderRigify(), Trellis(), TwoD(), AceStep(), FfmpegAudio(),
-                 UnrealImport(), UnityImport(), ComfyUI(), BlenderLods(), BlenderProps(), SkinTokensRig(), KilnMotions(), KilnGaits(), HeadCrop(), HeadGraft(), PixelMatch(), BackView(), SpotFix(), BlenderRepaint(), Meshy()]
+                 UnrealImport(), UnityImport(), ComfyUI(), BlenderLods(), BlenderProps(), SkinTokensRig(), KilnMotions(), KilnGaits(), HeadCrop(), HeadGraft(), SpriteProcess(), Pixelize(), DrawPart(), PlaceParts(), PixelMatch(), BackView(), SpotFix(), BlenderRepaint(), Meshy()]
     for p in providers:
         reg.register(p)
     load_plugins(reg)

@@ -243,6 +243,41 @@ the chin is whole; a jagged edge where skin meets shirt remains. The measurement
 made-up head shapes at different scales. Not tried on a second real character, long hair, a helmet
 or a high collar, nor in a game engine.
 
+## 2m. 2D images and sprites (`sprite-2d`)
+
+Draw pictures from a description, or bring one; cut out the background; make sprites; check them;
+package PNGs, `atlas.png`, `atlas.json` and any SVGs.
+
+- **Smooth art** (`style=smooth`): trim, `split` a sheet into items, resize (`size`), colour limit.
+- **Pixel art** (`style=pixel`): finds the painted grid and keeps one real pixel per block. Grids
+  may be uneven or drift. A picture with no grid is refused (give `block`, or a `size` to shrink to).
+  The test for "painted blocks" is the share of edges that run across or down; its threshold comes
+  from a handful of pictures.
+- **Redraw as pixel art** (`redraw=yes`, `pixel_canvas`): FLUX.2 klein with the XPixel LoRA
+  (CC-BY-SA-4.0, so the version is "conditional") repaints any picture on an exact 8 px grid.
+  Apple Silicon only, about 100-150 s a picture on a 16 GB Mac.
+- **SVG** (`svg=yes`): flat colour shapes per sprite; pixel art as exact rectangles. Smooth art is
+  traced from an enlarged copy, with the near-black colours merged and painted last so drawn
+  outlines stay unbroken. It is an approximation: lines come out a little heavier, fine grain and
+  soft shading are flattened, and small round holes become angular.
+- **Parts for animation** (optional; other pictures are not affected). The whole picture is made
+  first, then "Draw the parts" on that version: drag a box around each part and name it. FLUX.2
+  klein draws each part again, whole, using the picture as reference, including what was hidden
+  behind other things. Parts are not cut out of the picture. Each is then turned, scaled and moved
+  to fit its box; SAM 2.1 (if installed) says which pixels of the picture are that part. Parts listed
+  later lie on top. "Move parts" corrects position, size and angle without drawing again, "Draw it
+  again" redraws one part, and each can have a pivot. Makes `assembled.svg` with one `<g>` per part
+  (`data-pivot`, `transform-origin`), and `pivot_x/y` in `atlas.json`.
+  Smooth art only, Apple Silicon only.
+
+Measured on one machine, mostly one knight. Six parts took about 8 minutes on a 16 GB Mac. Automatic
+placement was right for head, torso, shield and sword; one leg came out slightly low and was clipped
+by the canvas edge, and one needed moving by hand. The model guesses what it cannot see and can
+guess wrong (a bare thigh on an armoured leg); say what to draw, or draw it again. Without SAM 2 a
+part is not turned more than 90 degrees. Background removal needs MPS, so a transparent background
+is verified on macOS only. Not tried: the packaged files in a game engine, a rig or animation on the
+parts, Windows, Linux.
+
 ## 3. Planned pipelines
 
 | Pipeline | Stages (summary) | Status |
@@ -250,7 +285,7 @@ or a high collar, nor in a game engine.
 | `prop-3d` | above | **[in progress]** |
 | `prop-3d-from-brief` | brief → concept image (`image.generate`) → background removal → `prop-3d` with `from-image` | [designed] |
 | `character-3d` | concept → mesh → process (skin-safe) → auto-rig → skin-weight checks → animation → engine check | [designed]; rigging/motion providers chosen in `docs/RESEARCH/TOOLS_AND_MODELS.md` |
-| `sprite-2d` | prompt → image → background removal → pixelise/palette (optional) → slice/atlas → metadata | [designed] |
+| `sprite-2d` | above (§2m) | **[in progress]** |
 | `texture-pbr` | prompt → tileable albedo → seam fix → derived normal/height/roughness → checks | [designed] |
 | `sfx` / `music` | prompt → generate → decode/integrity → trim → loudness normalise → loop check (loops only) → OGG/WAV | [designed] |
 | `vfx-godot` | brief → particle scene / shader → headless compile/load check in Godot | [designed] |

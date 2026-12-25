@@ -3,6 +3,11 @@
 ## Unreleased: feature parity with AssetFurnace, phase 5
 
 ### Added
+- 2D images and sprites (`sprite-2d`): smooth or pixel art, from a description or a picture;
+  background removal, sheet splitting, atlas, SVG. Pixel art recovers the painted grid, or a model
+  (XPixel LoRA) redraws the picture on an exact one. Optional parts for animation: make the whole
+  picture, then each marked part is drawn again whole (hidden areas included), placed back on it and
+  adjustable by hand, exported with pivots. SAM 2.1 and XPixel install from Models and dependencies.
 - "Models and dependencies" (Providers page, and `python -m tools component list|install|remove`):
   what is installed, what each download costs, its source and licence; install after you agree, with
   pinned revisions and a free-space check; remove the model sets Apollo itself downloaded. Programs

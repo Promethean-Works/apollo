@@ -28,6 +28,11 @@ use old paths (`backend/`, `app/`, `lib/server/`).
   Models and dependencies installs system programs (brew/winget), the AI environment and
   blender-kiln (`tools/core/system_packages.py`, `kiln_setup.py`). No package-manager install was
   run (everything is already on this Mac); winget and Linux are untested.
+  2D sprites done (PIPELINES §2m): pixel grid recovery, XPixel redraw, SVG, parts for animation.
+  Owner's rule for parts: make the whole picture first and draw each part whole from it; never cut
+  parts out of it. Next there: parts for pixel art, then rig/walk cycles. Music/SFX,
+  textures and VFX have no pipeline yet. `Limbicnation/pixel-art-lora` was tried and not used (no
+  closer to a real grid than plain FLUX on three prompts); it is still in the Hugging Face cache.
 - `apollo_check.gd` logs `!is_inside_tree()` on every Godot check (older than this work).
 
 ## 2026-12-25 (later): browser test pass and fixes (not committed)

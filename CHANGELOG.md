@@ -7,6 +7,10 @@
   what is installed, what each download costs, its source and licence; install after you agree, with
   pinned revisions and a free-space check; remove the model sets Apollo itself downloaded. Programs
   on the system (Blender, Godot, FFmpeg, Git, CMake) are only reported.
+- Hero face (`hero_face=yes` in `character-3d` from a picture): the head is cropped, upscaled with
+  Real-ESRGAN, built on its own and grafted onto the body. The weights and the two new packages
+  (`trimesh`, `rtree`) install from Models and dependencies. The collar join
+  can be ragged (seen on the one real run).
 - Four-legged characters: `character-3d` with `body=quadruped` rigs a standing animal with
   SkinTokens and plays scripted idle and walk cycles (blender-kiln's). `facing` turns a model or
   picture seen side-on to face forward.

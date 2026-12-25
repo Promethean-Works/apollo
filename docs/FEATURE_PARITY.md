@@ -35,7 +35,7 @@ reading the code, not from new runs.
 | Animation presets (21 moves) | yes | none | new; see licences |
 | Quadruped rig and gaits | scripts, manual fitting | no | new |
 | Skins (new paint, same shape) | yes | yes | done (PIPELINES §2h) |
-| Hero face (detailed head graft) | yes | no | new |
+| Hero face (detailed head graft) | yes | yes | done (PIPELINES §2l); collar join can be ragged |
 | Roblox export, Unity bone names | yes | no | new |
 | Studio viewer, compare | yes | viewer, version compare, plays first clip | clip picker |
 | Agent access (MCP) | make, check, tweak | library and pipeline tools | a tool per new feature |
@@ -64,7 +64,8 @@ The table above is where Apollo started. Done since:
   and dependency manager, Roblox export (checked in Blender; not yet imported into Roblox Studio).
   Hunyuan3D opt-in is written and tested with stand-ins, never run with the model.
   Four-legged rig with idle and walk (PIPELINES §2k).
-  Open: Hero face, Stable Fast 3D.
+  Hero face (PIPELINES §2l; one real run, ragged at the collar).
+  Open: Stable Fast 3D.
 
 ## Licences that limit parity
 

@@ -18,6 +18,9 @@ Version 2.0 (the same text as Apollo's `LICENSE`):
 - `packages/pipeline/tools/core/pixal3d_shape_patch.py`: the shape save and reuse patch for pixal3d.cpp.
 - Skins (`_skin_stages` in `pipelines.py`, the skin prompt in `providers/back_view.py`, the framing
   check in `ai_scripts/views.py`): the flow, wording and tolerance of `viewer/skins_api.py`.
+- `packages/pipeline/tools/core/ai_scripts/hero/`: `hero.py` (unchanged but for a note) and
+  `upscale.py` (the Real-ESRGAN network, BSD-3-Clause weights not shipped); `run.py` follows
+  `scripts/hero_route.py`.
 - `packages/pipeline/tools/core/ai_scripts/hunyuan/shape.py` and `providers/hunyuan.py`: the settings
   and two-step run of `scripts/hunyuan_mlx_xiong_generate.py`. The port itself (`hunyuan_mlx/`, MIT)
   is not in this repository; `hunyuan_setup.py` fetches it at that commit.

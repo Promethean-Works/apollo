@@ -221,6 +221,8 @@ _SKIN_SOURCE = {name: f"source:{name}" for name in ("shape", "shape_info", "inpu
 def _reuse_version(state: RunState, ctx: StageContext) -> StageOutput:
     """An earlier version's processed mesh, with what a repaint or a later skin needs."""
     version = ctx.params["version"]
+    if any(r["id"] == "graft" for r in state.library.get_version(state.record["asset_id"], version).get("plan", [])):
+        raise StageFailed(f"{version} has a hero face, which a spot fix would lose: fix the version without it")
     wanted = {"mesh": "process:mesh", "report": "process:report", "cameras": "source:cameras",
               "picture": "source:picture", "picture_back": "source:picture_back", **_SKIN_SOURCE}
     _, files, kinds, licences = _take(state, ctx, version, wanted, ("mesh", "report"))
@@ -241,6 +243,8 @@ def _skin_base(state: RunState, ctx: StageContext) -> StageOutput:
     """The model to repaint: its finished mesh, processed mesh, saved shape and pictures."""
     version = ctx.params["version"]
     old = state.library.get_version(state.record["asset_id"], version)
+    if any(r["id"] == "graft" for r in old.get("plan", [])):
+        raise StageFailed(f"{version} has a hero face, which a skin cannot repaint yet: use the version without it")
     gate = next((r for r in old.get("plan", []) if r["id"] == "validate"), None)
     if gate is None:
         raise StageFailed(f"{version} is not a model a skin can start from")
@@ -582,7 +586,7 @@ def _prop3d_stages(p: dict) -> list[Stage]:
         src_inputs = {"image": front_picture}
         # Cut the subject out here when BiRefNet is set up; otherwise the 3D provider does it.
         # Hunyuan3D cannot, so for it the stage is always planned and a missing BiRefNet stops the plan.
-        if BirefNet().detect().installed or p.get("provider.source") == "hunyuan3d":
+        if BirefNet().detect().installed or p.get("provider.source") == "hunyuan3d" or p.get("hero_face") == "yes":
             stages.append(Stage("cutout", capability="image.remove-background", provider="birefnet",
                                 title="Remove the background", inputs={"image": front_picture}))
             src_inputs = {"image": "cutout:image"}
@@ -771,6 +775,14 @@ def _character_3d_stages(p: dict) -> list[Stage]:
         if other:
             raise ValueError(f"a four-legged animal has idle and walk, not {', '.join(sorted(other))}")
     source = p.get("source") or "import"
+    hero = p.get("hero_face") or "no"
+    if hero not in ("yes", "no"):
+        raise ValueError(f"hero_face must be yes or no, not {hero!r}")
+    if hero == "yes":
+        if source != "image" or animal:
+            raise ValueError("a hero face needs a humanoid made from a picture (source=image)")
+        if (p.get("provider.source") or "pixal3d") != "pixal3d":
+            raise ValueError("a hero face needs Pixal3D (provider.source=pixal3d)")
     if source == "image":
         seed = p.get("seed")
         if seed is None:
@@ -782,6 +794,9 @@ def _character_3d_stages(p: dict) -> list[Stage]:
                         params={"path": _required(p, "path", "a GLB file"), "licence": p.get("licence") or "unknown",
                                 "licence_note": p.get("licence_note") or ""}, marks="generated")]
         mesh = "source:source"
+    if hero == "yes":
+        stages += _hero_stages(p, seed, mesh, budget, texture)
+        mesh = "graft:mesh"
     if animal or _FACING[facing]:
         stages.append(Stage("face-front", builtin=_face_front, title="Turn it to face forward",
                             params={"degrees": _FACING[facing], "square": animal}, inputs={"mesh": mesh},
@@ -792,7 +807,7 @@ def _character_3d_stages(p: dict) -> list[Stage]:
               inputs={"mesh": mesh}, timeout_s=300),
         Stage("process", capability="mesh.process", provider="blender-process", title="Clean up for a game engine",
               inputs={"mesh": mesh}, marks="processed", timeout_s=1800,
-              params={"max_triangles": budget, "target_height_m": height, "join": False, "make_uvs": True,
+              params={"max_triangles": budget, "target_height_m": height, "join": hero == "yes", "make_uvs": True,
                       "upright": _upright(p, False), "max_texture_px": texture,
                       "texture_format": _texture_format(p)}),
         Stage("rig", capability="mesh.rig", provider=rigger, title="Rig the character",
@@ -826,6 +841,48 @@ def _character_3d_stages(p: dict) -> list[Stage]:
         approval_before_package=True,
     )
     return stages
+
+
+HEAD_SHARE = 1 / 3        # of the triangle budget; the head's own texture is what sharpens the face
+
+
+def _hero_stages(p: dict, seed: int, body: str, budget: int, texture: int) -> list[Stage]:
+    """The head again, built on its own from an upscaled crop so the face gets all of the engine's
+    detail, then grafted onto the body. A throwaway rig of the body says where the head is."""
+    head_budget = int(budget * HEAD_SHARE)
+
+    def reduce(stage_id: str, mesh: str, triangles: int, title: str) -> Stage:
+        return Stage(stage_id, capability="mesh.process", provider="blender-process", title=title,
+                     inputs={"mesh": mesh}, marks="generated", timeout_s=1800,
+                     params={"max_triangles": triangles, "target_height_m": None, "join": True, "make_uvs": True,
+                             "upright": False, "max_texture_px": texture, "texture_format": "keep"})
+
+    stages = [
+        reduce("body-process", body, budget - head_budget, "Reduce the body"),
+        Stage("body-rig", capability="mesh.rig", provider="skintokens", title="Find the head",
+              inputs={"mesh": "body-process:mesh"}, marks="generated", timeout_s=1800,
+              params={"target_height_m": None, "skin": True}),
+        Stage("head-crop", capability="image.head-crop", provider="head-crop", title="Crop and upscale the head",
+              inputs={"body": "body-process:mesh", "rig": "body-rig:mesh", "cutout": "cutout:image"},
+              marks="generated", timeout_s=900),
+        Stage("head-cutout", capability="image.remove-background", provider="birefnet", title="Cut out the head",
+              inputs={"image": "head-crop:image"}, marks="generated"),
+        Stage("head-source", capability="mesh.generate.from-image", provider="pixal3d", title="Make the head",
+              params={"seed": seed}, inputs={"image": "head-cutout:image"}, marks="generated"),
+    ]
+    head = "head-source:mesh"
+    for paint in _pixel_match(p, "pixal3d"):
+        paint.id, paint.title = "head-pixel-match", "Paint the head from the picture"
+        paint.inputs = {k: v.replace("source:", "head-source:") for k, v in paint.inputs.items()}
+        stages.append(paint)
+        head = "head-pixel-match:mesh"
+    return stages + [
+        reduce("head-process", head, head_budget, "Reduce the head"),
+        Stage("graft", capability="mesh.graft-head", provider="head-graft", title="Put the new head on the body",
+              inputs={"body": "body-process:mesh", "head": "head-process:mesh", "rig": "body-rig:mesh",
+                      "cutout": "cutout:image", "head_cutout": "head-cutout:image", "crop": "head-crop:report"},
+              marks="generated", timeout_s=900),
+    ]
 
 
 CHARACTER_3D = Pipeline(
@@ -869,6 +926,9 @@ CHARACTER_3D = Pipeline(
                   help="auto: off. The straightening is made for props and tips a character with its arms out"),
         ParamSpec("provider.rig", "Rig", "choice", "blender-rigify", ["blender-rigify", "skintokens"],
                   help="skintokens: learned skeleton and weights, needed for motions and for animals"),
+        ParamSpec("hero_face", "Hero face", "choice", "no", ["no", "yes"],
+                  help="build the head again on its own from an upscaled crop, for a sharper face; "
+                       "a second 3D build, so it takes much longer", show_when={"source": ["image"]}),
         ParamSpec("body", "Body", "choice", "humanoid", ["humanoid", "quadruped"],
                   help="quadruped: a standing four-legged animal (rig: skintokens); set the height to its own"),
         ParamSpec("facing", "Where the head points", "choice", "front", ["front", "left", "right", "back"],

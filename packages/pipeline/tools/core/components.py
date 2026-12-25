@@ -19,6 +19,7 @@ from pathlib import Path
 from tools.core import hunyuan_setup as hunyuan
 from tools.core import locate, optin
 from tools.core import pixal3d_setup as pixal
+from tools.core import realesrgan_setup as esrgan
 from tools.core.storage import FileLock
 from tools.lib.ai_defaults import autorig_py, hf_hub_cache, mlx_venv_python
 
@@ -29,7 +30,7 @@ BIREFNET = ("ZhengPeng7/BiRefNet", "ee8863f3d5a45cee9a24359528309b5b8b8ced06", N
 # import name -> pip name, for the AI environment the picture tools run in.
 PYTHON = {"numpy": "numpy", "PIL": "pillow", "scipy": "scipy", "cv2": "opencv-python-headless",
           "torch": "torch", "transformers": "transformers", "timm": "timm", "kornia": "kornia",
-          "mflux": "mflux", "huggingface_hub": "huggingface_hub"}
+          "mflux": "mflux", "huggingface_hub": "huggingface_hub", "trimesh": "trimesh", "rtree": "rtree"}
 TOOLS = {
     # id: (name, what for, how to get it)
     "blender": ("Blender", "processes, rigs and renders every model", "https://www.blender.org/download/"),
@@ -145,6 +146,14 @@ def _hunyuan() -> Component:
                      terms=optin.HUNYUAN3D.terms, agreed=agreed["country"] if agreed else "")
 
 
+def _esrgan() -> Component:
+    here = esrgan.installed()
+    return Component("realesrgan", "Real-ESRGAN x4plus", "model", "upscales the head crop for a hero face",
+                     "BSD-3-Clause", "https://github.com/xinntao/Real-ESRGAN", 0.07, here, str(esrgan.folder()),
+                     _used(esrgan.folder()), [], "" if here else "weights not downloaded",
+                     installable=not here, removable=esrgan.weights().is_file())
+
+
 def missing_python() -> list[str] | None:
     """Packages the AI environment lacks, or None when there is no such environment."""
     code = f"import importlib.util as u; print(','.join(m for m in {list(PYTHON)!r} if not u.find_spec(m)))"
@@ -176,7 +185,7 @@ def _tools() -> list[Component]:
 
 
 def catalog() -> list[Component]:
-    return [*_engine_models(), _hunyuan(), *_hub_models(), _skintokens(), _python(), *_tools()]
+    return [*_engine_models(), _hunyuan(), *_hub_models(), _esrgan(), _skintokens(), _python(), *_tools()]
 
 
 def get(component_id: str) -> Component:
@@ -191,6 +200,8 @@ def _command(c: Component) -> list[str]:
     if c.id in ("pixal3d", "pixal3d-multiview", "trellis2"):
         flags = {"pixal3d-multiview": ["--multiview"], "trellis2": ["--trellis"]}.get(c.id, [])
         return [sys.executable, "-u", "-m", "tools.core.pixal3d_setup", "--yes", *flags]
+    if c.id == "realesrgan":
+        return [sys.executable, "-u", "-m", "tools.core.realesrgan_setup", "--yes"]
     if c.id == "hunyuan3d":
         return [sys.executable, "-u", "-m", "tools.core.hunyuan_setup", "--yes"]
     if c.id in ("flux2-klein", "birefnet"):
@@ -237,6 +248,9 @@ def remove(component_id: str) -> Component:
     if not c.removable:
         raise RuntimeError(f"Apollo does not remove {c.name}: {c.hint or 'it was not installed by Apollo'}")
     folder = Path(c.location).resolve()
+    if c.id == "realesrgan":
+        esrgan.weights().unlink()          # only the file Apollo downloaded, never its folder
+        return get(component_id)
     if c.id == "hunyuan3d":
         if folder != hunyuan.engine_dir().resolve() or not (folder / "source" / ".git").is_dir():
             raise RuntimeError(f"{folder} is not a Hunyuan3D folder Apollo made: not removed")

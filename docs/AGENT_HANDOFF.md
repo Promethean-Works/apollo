@@ -23,6 +23,8 @@ use old paths (`backend/`, `app/`, `lib/server/`).
   Real skin run (two-view rigged character, macOS): mesh, weights and motions byte-identical, Godot
   check passed. Not tried: a skin of a prop, of a one-view model or of a spot-fixed version. Still open from phase 2: retopology and
   LOD normal maps.
+  Hero face done (PIPELINES §2l): one real run passed validation; the collar join is ragged.
+  Next idea for it: a way to set the cut height by hand (AssetFurnace has one).
 - `apollo_check.gd` logs `!is_inside_tree()` on every Godot check (older than this work).
 
 ## 2026-12-25 (later): browser test pass and fixes (not committed)

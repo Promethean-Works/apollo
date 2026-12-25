@@ -220,6 +220,22 @@ crouched step (0.056 m/s): the tool shortens the stride until straight-standing 
 cannot be found, which happens when legs touch or hide each other. No running, sitting or other
 motions, and no Unity names.
 
+## 2l. Hero face
+
+`character-3d` with `hero_face=yes` (from a picture, humanoid, Pixal3D): a throwaway rig finds the
+head, the head is cropped from the picture, upscaled 4x with Real-ESRGAN, built on its own by
+Pixal3D and grafted onto the body before the real rig. It costs a second Pixal3D run; the triangle
+budget gives the head a third. Skins and spot fixes are refused on a grafted version. Real-ESRGAN,
+`trimesh` and `rtree` install from Models and dependencies.
+
+Two departures from AssetFurnace: the old head is removed whole (its "liner" showed all over the
+back of the head, being deeper than the new one), and normals are shared across texture seams (they
+came out patchy). One real run (a drawn man, M1 Pro 16 GB) passed validation. The face is much
+sharper than without the graft, but **the collar join is ragged**: that shirt has no collar wider
+than the jaw, so no cut height was found, and scraps of the new head's own collar stick out round
+the neck. Look at the neckline before approving. Not tried: a second character, long hair, a helmet
+or a high collar, and Godot or game-engine checks.
+
 ## 3. Planned pipelines
 
 | Pipeline | Stages (summary) | Status |

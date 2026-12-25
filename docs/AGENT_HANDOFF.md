@@ -5,6 +5,14 @@ use old paths (`backend/`, `app/`, `lib/server/`).
 
 **Start here: `docs/PLAN_NEXT.md`** (what is next, the owner's rules, open decisions).
 
+## 2026-12-25: full control over MCP (branch `feat/mcp-full-control`)
+
+- Decision 0007; worktree `../worktrees/apollo-mcp-full-control`.
+- Verified on macOS arm64: server pytest, web lint/i18n/typecheck/build, and an MCP round trip with
+  the real pipeline (create, plan, upload, run a command, read its log, delete).
+- Not verified: a real agent program as the client; the new checkbox in a browser.
+- Not done: the chat's external agents still get a read-only token.
+
 ## 2026-12-25 (latest): feature parity, phases 1 to 4 (branch `feat/feature-parity`)
 
 - Plan and status: `docs/FEATURE_PARITY.md`. Worktree: `../worktrees/apollo-feature-parity`.

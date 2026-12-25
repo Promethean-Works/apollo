@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased: full control over MCP, 2026-12-25
+
+### Added
+- An MCP token can be given full control (Settings, MCP). Its agent gets one tool per REST route,
+  so it can do what its owner can in the web app, without being asked: run pipelines, decide review
+  gates, delete assets, manage users, accept component licences and use remote services. Signing in,
+  passwords and MCP tokens are left out. Calls that change something are in the audit log as
+  `mcp.call`. Existing tokens stay read-only.
+
 ## Unreleased: feature parity with AssetFurnace, phase 5
 
 ### Added

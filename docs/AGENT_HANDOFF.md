@@ -3,6 +3,19 @@
 Last updated: 2026-12-25 (Claude Code). Sections below the next one describe the app before the move and
 use old paths (`backend/`, `app/`, `lib/server/`).
 
+## 2026-12-25 (later): browser test pass and fixes (not committed)
+
+- Drove the built app with headless Playwright against a scratch `HOME` and data folder; fixes are
+  in `CHANGELOG.md`. Checks green on macOS arm64: web lint/i18n/typecheck/build, server ruff and
+  pytest, pipeline unittest.
+- `prop-3d-from-brief` run for real from the CLI with cached weights (FLUX 24 s, BiRefNet 9 s,
+  Pixal3D 1958 s). Its mesh came out crumpled by decimation; with `rebuild.py` the same raw mesh
+  imports to a clean 20k-triangle `exported` version (process 29 s). `upright.py`
+  corrects the barrel's 22.5 degree lean. Irregular shapes (the procedural rock at seed 7) can be
+  tilted by it; `upright=no` turns it off. Only one real AI mesh has been tried.
+- Not exercised: assistant with a model, MCP, a live Kiln Studio, Meshy (remote resume has a
+  fake-provider test only), Unreal, Unity, Windows, Linux.
+
 ## 2026-12-25: moved onto prometheus-shadcn (branch `feat/prometheus-template`, not committed)
 
 - Layout, decisions and removed features: `docs/ARCHITECTURE.md` §1 and `CHANGELOG.md`.

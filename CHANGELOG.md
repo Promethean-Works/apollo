@@ -1,5 +1,31 @@
 # Changelog
 
+## Unreleased: full test pass of the Studio, 2026-12-25
+
+### Fixed
+- Rejecting a gate ends the version (`rejected`); it used to stay "awaiting approval".
+- Only a gate that is waiting can be decided; any stage name was accepted before.
+- Reviews lists waiting gates of every version, not only the latest.
+- A version paused at a gate shows its level and licence instead of "Draft, rights unknown".
+- Resuming past a gate works for a run that had opted in to a remote service.
+- `prop-3d-from-brief` and `character-3d` no longer override the asset's engine with Godot.
+- Unknown assets, bad numbers, missing files and failed installs answer with a message, not a
+  Python traceback. A blank asset name is refused.
+- Stopping a run just as it starts now stops it.
+- Image-to-3D models no longer come out crumpled. A heavy mesh with edges shared by three or
+  more faces is rebuilt as a closed surface, reduced, and re-textured from the original
+  (`blender_scripts/rebuild.py`). This also gets it within the triangle budget.
+- Importing a GLB failed at the engine check and packaging.
+- Scaled meshes that did not already stand on the ground were placed off it.
+- Preview thumbnails were very dark and the model small in the frame.
+- Models made from a picture no longer lean with the camera's angle: processing stands them
+  upright (`blender_scripts/upright.py`). New "Stand it upright" field: auto, yes or no.
+
+### Changed
+- Approving the last waiting gate continues the run; no separate Resume press.
+- Install is offered only for providers Apollo can install (KILN, PAGAN, SEGAN, Pillow); the
+  others show how to install them.
+
 ## Unreleased: moved onto prometheus-shadcn, 2026-12-25
 
 ### Changed

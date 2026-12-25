@@ -55,7 +55,7 @@ New ids are added in this table first. Names are `domain.verb[.qualifier]`.
 | `mflux-flux2` | `image.generate` | python-worker | not-installed (MLX venv) |
 | `birefnet` | `image.remove-background` | python-worker | not-installed (MLX venv) |
 | `blender-rigify` | `mesh.rig` | blender | installed |
-| `trellis-cpp` | `mesh.generate.from-image` | http | not-installed (server + 16.5 GB weights) |
+| `trellis-cpp` (TRELLIS.2) | `mesh.generate.from-image` | local process | not-installed (engine + 6.9 GB weights beside Pixal3D's) |
 | `2d` | `image.pack.atlas`, `image.check.2d` | local-process | not-installed (Pillow) |
 | `ace-step` | `audio.generate.music` | python-worker | not-installed (weights) |
 | `ffmpeg-audio` | `audio.process` | local-process | not-installed (ffmpeg) |

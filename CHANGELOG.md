@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased: feature parity with AssetFurnace, phase 5
+
+### Added
+- "Models and dependencies" (Providers page, and `python -m tools component list|install|remove`):
+  what is installed, what each download costs, its source and licence; install after you agree, with
+  pinned revisions and a free-space check; remove the model sets Apollo itself downloaded. Programs
+  on the system (Blender, Godot, FFmpeg, Git, CMake) are only reported.
+
+### Changed
+- `trellis-cpp` is now TRELLIS.2 run through the Pixal3D engine (`provider.source=trellis-cpp`; weights
+  with `python -m tools.core.pixal3d_setup --trellis`, 6.9 GB). The old provider asked a local server
+  for requests the engine's server does not accept. One real run on an M1 Pro 16 GB took 637 s; its
+  colours came out darker than the picture. No back views, Pixel Match or skins with TRELLIS.2.
+
 ## Unreleased: feature parity with AssetFurnace, phase 4
 
 ### Added

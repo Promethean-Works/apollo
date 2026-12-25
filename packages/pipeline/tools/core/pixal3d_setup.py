@@ -41,6 +41,21 @@ MATTE_REPO = "ilintar/trellis2-gguf"
 MATTE_REVISION = "a57397bd3d351599d9729fc144b3f87c3f87d65b"
 MATTE = "birefnet.gguf"
 MATTE_SHA256 = "10c5dd4dcac904cf81c9a16180eb66f167dd52ab55867f54a44567b0b2babbc1"
+# TRELLIS.2 (8-bit), from the same repository and revision as the matting model. Five of these
+# files are the ones Pixal3D already has, so only the five flow models are new.
+TRELLIS_DOWNLOAD_GB = 6.9
+TRELLIS_FILES = {
+    "ss_flow.gguf": "ea6d8a42b20661a5c6a52e5ffbdc1df7aca9b212792193873b418c69f871422c",
+    "shape_flow_512.gguf": "29b639f4ff22ded8f91b619376a835f64b9874b0ebcadb9ac6c305195bf5d1f9",
+    "shape_flow_1024.gguf": "997e9fc10ab95fda11c4cd1cbaf425101980ac36a2ef80e9c83e0b9c4bfc9680",
+    "tex_flow_512.gguf": "389a2cbdda59d53b21e5989650d9d36b7ac603266eaef06712cd07a9fc377210",
+    "tex_flow_1024.gguf": "cb2cb3aee74ba09c018f918ed8c146bc7e4f96335b61fa0d1fc1ff1a7811e6da",
+    "dinov3.gguf": "0dd4ffd4b46a248f5b7d49c35275d68461fbf73f57ddb4c1fa8afb4f7bb45a0d",
+    "ss_dec.gguf": "2790b5eecb261cc877d9bf175ce2bd6dd48cd65be8c042c5f5bc023dfca01cf7",
+    "shape_dec.gguf": "0de7c7a675022dd8696d526a9279e5a50b2a35c8a79452f434a72dc53d40f169",
+    "tex_dec.gguf": "88b4fced46455e02f316664d5c43584a311921dd9a1cdc1b7b7d981cca9214d4",
+    MATTE: MATTE_SHA256,
+}
 LICENCE_FILES = ("DINOV3_LICENSE.md", "LICENSE.md", "MIT_LICENSE.md", "README.md")
 DOWNLOAD_GB = 9.3
 
@@ -80,6 +95,10 @@ def models_dir() -> Path:
 
 def mv_models_dir() -> Path:
     return engine_dir() / "models" / "pixal3d-q8_0-v1"
+
+
+def trellis_models_dir() -> Path:
+    return engine_dir() / "models" / "trellis2-q8"
 
 
 def cli_path() -> Path:
@@ -125,7 +144,14 @@ def fetch(url: str, target: Path, expected: str | None = None) -> None:
     print(f"downloading {target.name}", flush=True)
     part = target.with_name(target.name + ".part")
     with urllib.request.urlopen(url, timeout=120) as response, part.open("wb") as out:
-        shutil.copyfileobj(response, out, 1 << 20)
+        total = int(getattr(response, "headers", {}).get("Content-Length") or 0) // 1_000_000
+        done, shown = 0, 0
+        while block := response.read(1 << 20):
+            out.write(block)
+            done += len(block)
+            if total and done // 1_000_000 - shown >= max(total // 50, 50):
+                shown = done // 1_000_000
+                print(f"  {target.name} {shown}/{total} MB", flush=True)
     if expected is not None and sha256(part) != expected:
         part.unlink()
         raise RuntimeError(f"{target.name}: checksum mismatch, download discarded")
@@ -204,6 +230,22 @@ def get_multiview_weights(existing: Path | None) -> None:
         fetch(f"{base}/{name}", target / name)
 
 
+def get_trellis_weights(existing: Path | None) -> None:
+    """TRELLIS.2: files Pixal3D already has are linked, the rest fetched and checked."""
+    target = trellis_models_dir()
+    target.mkdir(parents=True, exist_ok=True)
+    have = [models_dir(), *([existing / "models" / target.name] if existing else [])]
+    base = f"https://huggingface.co/{MATTE_REPO}/resolve/{MATTE_REVISION}"
+    for name, digest in TRELLIS_FILES.items():
+        for folder in have:
+            source = folder / name
+            if not (target / name).is_file() and source.is_file() and sha256(source) == digest:
+                _link(source, target / name)
+        fetch(f"{base}/{name}" if name == MATTE else f"{base}/q8/{name}", target / name, digest)
+    if (models_dir() / "DINOV3_LICENSE.md").is_file():
+        _link(models_dir() / "DINOV3_LICENSE.md", target / "DINOV3_LICENSE.md")
+
+
 def cmake_flags() -> list[str]:
     """Metal is picked up by default on a Mac; Linux and Windows name their GPU toolkit."""
     flags = ["-DCMAKE_BUILD_TYPE=Release"]
@@ -231,6 +273,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--from", dest="existing", type=Path, help="an existing pixal3d.cpp folder to reuse")
     parser.add_argument("--multiview", action="store_true",
                         help="also fetch the front + back weights (up to 8.1 GB more)")
+    parser.add_argument("--trellis", action="store_true",
+                        help=f"also fetch TRELLIS.2 ({TRELLIS_DOWNLOAD_GB} GB more)")
     args = parser.parse_args(argv)
     existing = args.existing.expanduser().resolve() if args.existing else None
     if existing and not (existing / "CMakeLists.txt").is_file():
@@ -243,6 +287,7 @@ def main(argv: list[str] | None = None) -> int:
           f"  source:  {UPSTREAM} at {COMMIT[:7]} (MIT), built on this machine\n"
           f"  weights: {'reused from ' + str(existing) if existing else f'{DOWNLOAD_GB} GB from Hugging Face'}\n"
           f"  front + back: {f'up to {MV_DOWNLOAD_GB} GB more' if args.multiview else 'no (--multiview)'}\n"
+          f"  TRELLIS.2: {f'{TRELLIS_DOWNLOAD_GB} GB more' if args.trellis else 'no (--trellis)'}\n"
           "  licences: Pixal3D code and flow weights MIT; image encoder DINOv3 License; matting model MIT")
     if not args.yes and input("Continue? [y/N] ").strip().lower() != "y":
         return 1
@@ -251,6 +296,8 @@ def main(argv: list[str] | None = None) -> int:
         get_weights(existing)
         if args.multiview:
             get_multiview_weights(existing)
+        if args.trellis:
+            get_trellis_weights(existing)
         build()
     except (OSError, RuntimeError, subprocess.CalledProcessError) as e:
         print(f"setup failed: {e}", file=sys.stderr)

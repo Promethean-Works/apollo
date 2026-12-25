@@ -304,6 +304,33 @@ def install_provider(
     return run
 
 
+@router.get("/components")
+def components(project: Active) -> list:
+    return run_json(project, "component", "list")
+
+
+@router.post("/components/{component_id}/install")
+def install_component(
+    component_id: str, project: Active, runs: Runs, me: AdminUser, db: DbSession
+) -> dict:
+    assets.check(assets.PIPELINE, component_id, "component id")
+    # The studio's dialog showed the size, source and licence: that is the consent --yes records.
+    args = ["component", "install", component_id, "--yes"]
+    run = runs.start(project, args, ["component", "install"])
+    _providers.clear()
+    audit.record(db, me.user.username, "studio.component.install", component_id)
+    return run
+
+
+@router.post("/components/{component_id}/remove")
+def remove_component(component_id: str, project: Active, me: AdminUser, db: DbSession) -> dict:
+    assets.check(assets.PIPELINE, component_id, "component id")
+    done = run_json(project, "component", "remove", component_id, "--yes")
+    _providers.clear()
+    audit.record(db, me.user.username, "studio.component.remove", component_id)
+    return done["component"]
+
+
 @router.get("/connected")
 def get_connected(project: Active) -> list:
     return connected.integrations(project)

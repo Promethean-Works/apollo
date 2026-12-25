@@ -16,6 +16,7 @@ from tools.core import pipelines, procs
 from tools.core import glb as glb_reader
 from tools.core import pixal3d_setup as setup
 from tools.core import pixal3d_shape_patch
+from tools.core.providers.trellis import Trellis
 from tools.core.providers import StageContext, default_registry
 from tools.core.providers.blender import BlenderLods, BlenderProcedural, BlenderProcessor, BlenderProps
 from tools.core.providers.pixal3d import Pixal3D, face_front, has_alpha
@@ -76,6 +77,31 @@ class Pixal3DTest(unittest.TestCase):
         self.assertEqual(pixal3d_shape_patch.apply(patched), patched)
         with self.assertRaises(RuntimeError):
             pixal3d_shape_patch.apply("int main() {}")
+
+    @unittest.skipIf(sys.platform.startswith("win"), "the stand-in engine is a script")
+    def test_trellis_runs_the_engine_on_its_own_weights(self):
+        engine = self.tmp / "engine"
+        (engine / "build").mkdir(parents=True)
+        (engine / "models" / "trellis2-q8").mkdir(parents=True)
+        for name in setup.TRELLIS_FILES:
+            (engine / "models" / "trellis2-q8" / name).write_bytes(b"w")
+        cli = engine / "build" / "trellis-cli"
+        out_glb = glb({"scenes": [{"nodes": []}]})
+        cli.write_text(f"#!{sys.executable}\nimport sys\nprint('ARGS', *sys.argv[1:])\n"
+                       f"open(sys.argv[2], 'wb').write({out_glb!r})\n")
+        cli.chmod(0o755)
+        image = self.tmp / "in.png"
+        image.write_bytes(png(6))
+        log = self.tmp / "log.txt"
+        ctx = StageContext("source", "mesh.generate.from-image", self.tmp, {"image": image}, {"seed": 3},
+                           log, lambda: False)
+        with mock.patch.dict(os.environ, {"APOLLO_PIXAL3D_DIR": str(engine)}):
+            out = Trellis().run(ctx)
+        self.assertIn("trellis2-q8 --seed 3 --res 1024", log.read_text())
+        self.assertNotIn("--bg-removal", log.read_text())      # already cut out
+        self.assertEqual((out.model, out.licences), ("TRELLIS.2-4B-q8", []))
+        self.assertEqual(out.artifacts["mesh"].read_bytes(), out_glb)      # not turned: it already faces front
+        self.assertEqual(default_registry().get("trellis-cpp").name, "TRELLIS.2")
 
     def test_a_download_with_the_wrong_checksum_is_discarded(self):
         source = self.tmp / "remote.bin"

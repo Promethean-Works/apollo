@@ -29,6 +29,16 @@ def add_parsers(subparsers) -> None:
     pi.add_argument("id")
     pi.add_argument("--json", action="store_true")
 
+    comp = subparsers.add_parser("component", help="Models, tools and dependencies: see, install, remove")
+    csub = comp.add_subparsers(dest="component_cmd", required=True)
+    cl = csub.add_parser("list", help="What is installed, what it costs, and how to get the rest")
+    cl.add_argument("--json", action="store_true")
+    for verb, what in (("install", "Download and set up one component"), ("remove", "Delete a model Apollo downloaded")):
+        action = csub.add_parser(verb, help=what)
+        action.add_argument("id")
+        action.add_argument("--yes", action="store_true", help="you have agreed to the size, source and licence")
+        action.add_argument("--json", action="store_true")
+
     pipe = subparsers.add_parser("pipeline", help="Asset pipelines")
     pisub = pipe.add_subparsers(dest="pipeline_cmd", required=True)
     pil = pisub.add_parser("list", help="Every pipeline and its parameters")
@@ -155,6 +165,28 @@ def _disclosure(args, lib) -> int:
     return 0
 
 
+def _component(args: argparse.Namespace) -> int:
+    from dataclasses import asdict
+
+    from tools.core import components
+
+    if args.component_cmd == "list":
+        rows = [asdict(c) for c in components.catalog()]
+        _print(rows, args.json, "\n".join(f"{r['id']:<20} {'installed' if r['installed'] else 'missing'}" for r in rows))
+        return 0
+    c = components.get(args.id)
+    if not args.yes:
+        size = f", {c.size_gb:g} GB" if c.size_gb and args.component_cmd == "install" else ""
+        print(f"{args.component_cmd} {c.name}{size}\n  source: {c.source}\n  licence: {c.licence or 'its own'}")
+        if not sys.stdin.isatty() or input("Continue? [y/N] ").strip().lower() != "y":
+            print("not done; pass --yes once you agree")
+            return 1
+    done = (components.install if args.component_cmd == "install" else components.remove)(args.id)
+    _print({"ok": True, "component": asdict(done)}, args.json,
+           f"{done.id}: {'installed' if done.installed else 'removed' if args.component_cmd == 'remove' else 'not installed'}")
+    return 0 if args.component_cmd == "remove" or done.installed else 1
+
+
 def _params(pairs: list[str]) -> dict:
     out: dict = {}
     for pair in pairs:
@@ -195,6 +227,8 @@ def _handle(args: argparse.Namespace) -> int:
         hw = probe()
         _print(hw, args.json, str(hw))
         return 0
+    if args.domain == "component":
+        return _component(args)
     if args.domain == "provider":
         reg = registry
         if args.provider_cmd == "list":

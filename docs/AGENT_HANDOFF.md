@@ -5,6 +5,17 @@ use old paths (`backend/`, `app/`, `lib/server/`).
 
 **Start here: `docs/PLAN_NEXT.md`** (what is next, the owner's rules, open decisions).
 
+## 2026-12-25 (latest): progress of pipeline runs (branch `feat/job-progress`)
+
+- Worktree: `../worktrees/apollo-job-progress`. How it works: PIPELINES "Progress and time estimates".
+- Verified on macOS arm64: pipeline and server tests, ruff, web lint/i18n/typecheck/build, and one
+  real Pixal3D prop run watched in the browser. FLUX step output was checked on saved log formats only.
+  Not tried: Windows, Linux, TRELLIS.2.
+- That run's mesh stage took 36 min against about 7 usual (16 GB Mac, swap nearly full), so the history
+  estimate was far too low. The engine's own time for the current part was then added as a floor; that
+  floor is covered by tests and a replay of the run's log, not by a second real run.
+- Not done: a wait estimate for queued runs; step output from Pixel Match and the Blender scripts.
+
 ## 2026-12-25: full control over MCP (branch `feat/mcp-full-control`)
 
 - Decision 0007; worktree `../worktrees/apollo-mcp-full-control`.
@@ -13,7 +24,7 @@ use old paths (`backend/`, `app/`, `lib/server/`).
 - Not verified: a real agent program as the client; the new checkbox in a browser.
 - Not done: the chat's external agents still get a read-only token.
 
-## 2026-12-25 (latest): feature parity, phases 1 to 4 (branch `feat/feature-parity`)
+## 2026-12-25: feature parity, phases 1 to 4 (branch `feat/feature-parity`)
 
 - Plan and status: `docs/FEATURE_PARITY.md`. Worktree: `../worktrees/apollo-feature-parity`.
 - Engine for this Mac: `~/apollo/engines/pixal3d.cpp` (built by `tools.core.pixal3d_setup`; the

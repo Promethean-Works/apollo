@@ -90,7 +90,8 @@ class CharacterPipelineTest(unittest.TestCase):
         brushes = json.dumps([{"on": "front", "mask": "m.png", "text": "a pouch"},
                               {"on": "back", "mask": "n.png", "text": "plain leather"}])
         base = {"name": "x", "source": "image", "image": "a.png", "back_view": "draw", "brushes": brushes}
-        stages = {s.id: s for s in pipelines.get("character-3d").build(dict(base))}
+        with mock.patch.object(BirefNet, "detect", return_value=ProviderStatus(True)):
+            stages = {s.id: s for s in pipelines.get("character-3d").build(dict(base))}
         self.assertEqual(stages["brush-front-1"].approval, "after")
         for later in ("cutout", "back"):
             self.assertEqual(stages[later].inputs["image"], "brush-front-1:image" if later == "cutout" else "cutout:image")

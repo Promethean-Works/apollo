@@ -1,5 +1,30 @@
 # Changelog
 
+## Unreleased: moved onto prometheus-shadcn, 2026-12-25
+
+### Changed
+- The web app is rebuilt on the prometheus-shadcn template: a static Next.js app served by FastAPI, with
+  accounts, audit log, assistant, MCP, automation and updates. Apollo is its `studio` feature.
+- The pipeline moved from `backend/` to `packages/pipeline/` (same `python -m tools`).
+- Agents are the template's chat with external agents (ACP), working in the game repository.
+- Projects are saved on the server, each with its own repository and library folder.
+
+### Removed
+- Apollo's own agent threads: roles, side-by-side compare, branching and export, and `studio show/ask`.
+  `python -m tools studio` is gone; old threads and jobs are not imported.
+- `STUDIO_TOKEN`/`STUDIO_HOSTS` remote login (use accounts), and routes no page used (decisions,
+  register, manifests, recent, find).
+
+### Added
+- Apache-2.0 licence.
+- Assistant and MCP tools for the library, pipelines, providers and runs.
+- Steam AI-content disclosure from the Export tab; allow-remote switch on a run.
+
+### Fixed
+- Approving from the Reviews page: `asset approvals --all` gave no version.
+- Bulk and list-view delete only hid assets; they now delete.
+- A queued heavy run now starts for every project, not just the default one.
+
 ## Unreleased: session 17, 2026-12-20
 
 ### Fixed

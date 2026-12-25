@@ -1,6 +1,18 @@
 # Agent handoff
 
-Last updated: 2026-12-20, end of session 18 (Claude Code).
+Last updated: 2026-12-25 (Claude Code). Sections below the next one describe the app before the move and
+use old paths (`backend/`, `app/`, `lib/server/`).
+
+## 2026-12-25: moved onto prometheus-shadcn (branch `feat/prometheus-template`, not committed)
+
+- Layout, decisions and removed features: `docs/ARCHITECTURE.md` §1 and `CHANGELOG.md`.
+- Verified on macOS arm64: server pytest, pipeline tests (only `RealCharacterRigTest` fails, it needs
+  `/tmp/char_in.glb`), typecheck, build, and in a headless browser a procedural crate from brief to
+  export with real Blender and Godot.
+- Not verified: the Docker image, CI, external agents against a real agent program, Windows and Linux,
+  Unreal/Unity, remote providers.
+- Open: Apollo's page text is English only (nav labels go through i18n); no web unit tests;
+  `site/` still describes the old app.
 
 ## Current state
 

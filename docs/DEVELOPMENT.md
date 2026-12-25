@@ -14,8 +14,7 @@
 ```bash
 git clone <repo> apollo && cd apollo
 pnpm install
-cd apps/server && uv run apollo serve --data-dir ../../.dev-data/dev --reload   # API on :8420
-pnpm dev                                                                        # web on :3000
+pnpm dev   # both: web on http://localhost:3000, API on :8420
 ```
 
 The first visit creates the admin account. Name the game repository under Settings → Game project.

@@ -14,8 +14,7 @@ Needs Node 20.9+, [pnpm](https://pnpm.io), [uv](https://docs.astral.sh/uv/) and 
 
 ```sh
 pnpm install
-cd apps/server && uv run apollo serve --data-dir ../../.dev-data/dev --reload
-pnpm dev   # in another terminal, at the repo root: http://localhost:3000
+pnpm dev   # both: web on http://localhost:3000, API on :8420
 ```
 
 The first visit asks you to create the admin account. Then name your game repository under

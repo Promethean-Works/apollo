@@ -89,7 +89,7 @@ class ComfyUI(Provider):
     def detect(self) -> ProviderStatus:
         missing: list[str] = []
         try:
-            _post("/system_stats", {}, 2.0)
+            _post("/system_stats", {}, 1.0)  # localhost; detect() has to stay under 2 s
             return ProviderStatus(True, None, LOCALHOST, message="ComfyUI reachable on localhost")
         except Exception:
             missing.append(f"ComfyUI server not reachable at {LOCALHOST} "

@@ -76,6 +76,13 @@ def _smooth_normals(part):
     return (total / np.where(length == 0, 1.0, length)[:, None])[place]
 
 
+def _cut_height(vertices, percent):
+    """A cut height in model units from a percentage of the model's height, or None for no cut."""
+    if percent is None:
+        return None
+    return float(vertices[:, 1].min() + percent / 100 * np.ptp(vertices[:, 1]))
+
+
 def graft(args) -> None:
     import trimesh
 
@@ -87,7 +94,13 @@ def graft(args) -> None:
         body, head, hero.picture_box(cut), hero.picture_box(crop_picture), square, crop_picture.width,
         # No liner (AssetFurnace keeps the old skull's back half under the new hair): on the first
         # real run the old skull was deeper than the new head and showed all over the back.
-        bone, (cut.height, cut.width), liner=0.0)
+        bone, (cut.height, cut.width), liner=0.0, cut_at=_cut_height(body.vertices, args.neck_cut))
+    # What a person needs to choose or change the cut, in the units they give it in.
+    low, height = body.vertices[:, 1].min(), np.ptp(body.vertices[:, 1])
+    percent = lambda y: round(float((y - low) / height * 100), 1)
+    head_y = body.vertices[np.isin(bone, picked), 1]
+    report["head_region_percent"] = [percent(head_y.min()), percent(head_y.max())]
+    report["neck_cut_percent"] = args.neck_cut
     # The head's metal and roughness follow the body's own head, or the two look like two things.
     real = np.flatnonzero(np.isin(bone, picked))
     reach = 0.02 * float(np.ptp(body.vertices[real, 1]))
@@ -121,6 +134,8 @@ def main() -> int:
         parser = sub.add_parser(step)
         for name in ("body", "rig", "cutout", "out", *extra):
             parser.add_argument(f"--{name}", type=Path, required=True)
+        if step == "graft":
+            parser.add_argument("--neck-cut", type=float, help="cut height, percent of the model's height")
     args = ap.parse_args()
     try:
         (crop if args.step == "crop" else graft)(args)

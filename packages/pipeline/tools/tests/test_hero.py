@@ -52,5 +52,29 @@ class HeroTests(unittest.TestCase):
         self.assertIn("realesrgan", [c.id for c in components.catalog()])
 
 
+
+class NeckCutTest(unittest.TestCase):
+    def stages(self, **params):
+        base = {"source": "image", "image": "a.png", "provider.rig": "skintokens"}
+        return {s.id: s for s in pipelines.get("character-3d").build({**base, **params})}
+
+    def test_the_cut_reaches_the_graft(self):
+        self.assertEqual(self.stages(hero_face="yes", neck_cut="82.5")["graft"].params, {"neck_cut": 82.5})
+        self.assertEqual(self.stages(hero_face="yes")["graft"].params, {})
+
+    def test_grafting_again_builds_nothing_again(self):
+        plan = self.stages(graft_version="v0001", neck_cut=80)
+        self.assertEqual(list(plan)[:2], ["base", "graft"])
+        for built in ("source", "head-source", "body-rig", "head-crop"):
+            self.assertNotIn(built, plan)
+        self.assertIn("rig", plan)
+
+    def test_a_cut_outside_the_model_or_without_a_hero_face_is_refused(self):
+        with self.assertRaisesRegex(ValueError, "between 0 and 100"):
+            self.stages(hero_face="yes", neck_cut=120)
+        with self.assertRaisesRegex(ValueError, "for a hero face"):
+            self.stages(neck_cut=80)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -28,7 +28,7 @@ SOURCES = {
 
 
 # Parameters that order one change to one version, never inherited by the next.
-ONE_OFF = ("fix_version", "spots", "skin_version", "skin", "skin_seed")
+ONE_OFF = ("fix_version", "spots", "skin_version", "skin", "skin_seed", "graft_version", "neck_cut")
 
 
 def _number(p: dict, name: str, default: float | None, whole: bool = False) -> float | None:
@@ -235,6 +235,37 @@ def _reuse_version(state: RunState, ctx: StageContext) -> StageOutput:
     files["views"].write_text(json.dumps(views), encoding="utf-8")
     kinds["views"] = "report.json"
     return StageOutput(files, kinds=kinds, licences=licences, metadata={"from_version": version})
+
+
+# What a graft is made from, by the graft stage's input names: the stage and artifact that made it.
+_GRAFT_INPUTS = {"body": "body-process:mesh", "rig": "body-rig:mesh", "cutout": "cutout:image",
+                 "head": "head-process:mesh", "head_cutout": "head-cutout:image", "crop": "head-crop:report"}
+
+
+def _graft_base(state: RunState, ctx: StageContext) -> StageOutput:
+    """The body and head an earlier hero version built, to graft them again."""
+    version = ctx.params["version"]
+    old = state.library.get_version(state.record["asset_id"], version)
+    if not any(r["id"] == "graft" for r in old.get("plan", [])):
+        raise StageFailed(f"{version} has no hero face to graft again")
+    # A version that was itself grafted again holds them under its own base stage.
+    wanted = {name: f"base:{name}" if f"base:{name}" in old["artifacts"] else ref
+              for name, ref in _GRAFT_INPUTS.items()}
+    _, files, kinds, licences = _take(state, ctx, version, wanted, tuple(wanted))
+    return StageOutput(files, kinds=kinds, licences=licences, metadata={"from_version": version})
+
+
+def _neck_cut(p: dict) -> float | None:
+    cut = _number(p, "neck_cut", None)
+    if cut is not None and not 0 < cut < 100:
+        raise ValueError(f"neck_cut is a percentage of the model's height, between 0 and 100, not {cut:g}")
+    return cut
+
+
+def _graft_stage(p: dict, inputs: dict) -> Stage:
+    cut = _neck_cut(p)
+    return Stage("graft", capability="mesh.graft-head", provider="head-graft", title="Put the new head on the body",
+                 inputs=inputs, params={} if cut is None else {"neck_cut": cut}, marks="generated", timeout_s=900)
 
 
 # --- skins: new paint on the same shape ------------------------------------------------------------
@@ -774,16 +805,26 @@ def _character_3d_stages(p: dict) -> list[Stage]:
         other = set(motions.split(",")) - {"", "idle", "walk"}
         if other:
             raise ValueError(f"a four-legged animal has idle and walk, not {', '.join(sorted(other))}")
-    source = p.get("source") or "import"
-    hero = p.get("hero_face") or "no"
+    regraft = str(p.get("graft_version") or "").strip()
+    source = "regraft" if regraft else p.get("source") or "import"
+    hero = "yes" if regraft else p.get("hero_face") or "no"
     if hero not in ("yes", "no"):
         raise ValueError(f"hero_face must be yes or no, not {hero!r}")
-    if hero == "yes":
+    if _neck_cut(p) is not None and hero != "yes":
+        raise ValueError("neck_cut is for a hero face (hero_face=yes, or graft_version)")
+    if regraft and animal:
+        raise ValueError("a hero face needs a humanoid")
+    if hero == "yes" and not regraft:
         if source != "image" or animal:
             raise ValueError("a hero face needs a humanoid made from a picture (source=image)")
         if (p.get("provider.source") or "pixal3d") != "pixal3d":
             raise ValueError("a hero face needs Pixal3D (provider.source=pixal3d)")
-    if source == "image":
+    if regraft:
+        stages = [Stage("base", builtin=_graft_base, title=f"Take the body and head of {regraft}",
+                        params={"version": regraft}, marks="generated"),
+                  _graft_stage(p, {name: f"base:{name}" for name in _GRAFT_INPUTS})]
+        mesh = "graft:mesh"
+    elif source == "image":
         seed = p.get("seed")
         if seed is None:
             seed = random.randrange(2 ** 31)
@@ -794,7 +835,7 @@ def _character_3d_stages(p: dict) -> list[Stage]:
                         params={"path": _required(p, "path", "a GLB file"), "licence": p.get("licence") or "unknown",
                                 "licence_note": p.get("licence_note") or ""}, marks="generated")]
         mesh = "source:source"
-    if hero == "yes":
+    if hero == "yes" and not regraft:
         stages += _hero_stages(p, seed, mesh, budget, texture)
         mesh = "graft:mesh"
     if animal or _FACING[facing]:
@@ -878,10 +919,7 @@ def _hero_stages(p: dict, seed: int, body: str, budget: int, texture: int) -> li
         head = "head-pixel-match:mesh"
     return stages + [
         reduce("head-process", head, head_budget, "Reduce the head"),
-        Stage("graft", capability="mesh.graft-head", provider="head-graft", title="Put the new head on the body",
-              inputs={"body": "body-process:mesh", "head": "head-process:mesh", "rig": "body-rig:mesh",
-                      "cutout": "cutout:image", "head_cutout": "head-cutout:image", "crop": "head-crop:report"},
-              marks="generated", timeout_s=900),
+        _graft_stage(p, dict(_GRAFT_INPUTS)),
     ]
 
 
@@ -929,6 +967,13 @@ CHARACTER_3D = Pipeline(
         ParamSpec("hero_face", "Hero face", "choice", "no", ["no", "yes"],
                   help="build the head again on its own from an upscaled crop, for a sharper face; "
                        "a second 3D build, so it takes much longer", show_when={"source": ["image"]}),
+        ParamSpec("neck_cut", "Neck cut (% of height)", "number", None,
+                  help="hero face: where the new head ends and the body's collar begins, when the neckline "
+                       "comes out ragged; a little above the bottom of the head's range in the graft report. "
+                       "Empty swaps the whole head region"),
+        ParamSpec("graft_version", "Graft again from version", "text", None,
+                  help="e.g. v0001: reuse that hero version's body and head and only redo the graft, rig and "
+                       "motions, to try another neck cut in minutes"),
         ParamSpec("body", "Body", "choice", "humanoid", ["humanoid", "quadruped"],
                   help="quadruped: a standing four-legged animal (rig: skintokens); set the height to its own"),
         ParamSpec("facing", "Where the head points", "choice", "front", ["front", "left", "right", "back"],

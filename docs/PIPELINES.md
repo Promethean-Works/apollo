@@ -228,13 +228,20 @@ Pixal3D and grafted onto the body before the real rig. It costs a second Pixal3D
 budget gives the head a third. Skins and spot fixes are refused on a grafted version. Real-ESRGAN,
 `trimesh` and `rtree` install from Models and dependencies.
 
-Two departures from AssetFurnace: the old head is removed whole (its "liner" showed all over the
-back of the head, being deeper than the new one), and normals are shared across texture seams (they
-came out patchy). One real run (a drawn man, M1 Pro 16 GB) passed validation. The face is much
-sharper than without the graft, but **the collar join is ragged**: that shirt has no collar wider
-than the jaw, so no cut height was found, and scraps of the new head's own collar stick out round
-the neck. Look at the neckline before approving. Not tried: a second character, long hair, a helmet
-or a high collar, and Godot or game-engine checks.
+Departures from AssetFurnace: the old head is removed whole (its "liner" showed all over the back
+of the head, being deeper than the new one), and normals are shared across texture seams (they came
+out patchy). Both were decided from one character.
+
+**Neck cut.** When no collar is found automatically, set `neck_cut` (percent of the model's height),
+or use "Neck cut" on the asset page. `graft_version` redoes only the graft, rig and motions from a
+hero version, about 2 minutes instead of about 30. The graft report's `head_region_percent` gives
+the range; useful values are a little above its lower figure. Below the cut, the neck is measured
+from the new head itself (its narrowest slice), and only what lies outside it goes.
+
+One real character (a drawn man, M1 Pro 16 GB): at 84% the dark scraps round the neck are gone and
+the chin is whole; a jagged edge where skin meets shirt remains. The measurement is also checked on
+made-up head shapes at different scales. Not tried on a second real character, long hair, a helmet
+or a high collar, nor in a game engine.
 
 ## 3. Planned pipelines
 

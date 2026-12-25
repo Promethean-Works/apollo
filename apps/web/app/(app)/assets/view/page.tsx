@@ -21,6 +21,7 @@ import { DecideButtons, DecideDialog, type Deciding } from "@/components/studio/
 import { LicencePanel, StageTimeline, ValidationTable } from "@/components/studio/panels"
 import { RobloxExport } from "@/components/studio/roblox-export"
 import { RunView } from "@/components/studio/run-view"
+import { NeckCut, canRecut } from "@/components/studio/neck-cut"
 import { NewSkin, canSkin } from "@/components/studio/new-skin"
 import { PictureBrush, canBrush } from "@/components/studio/picture-brush"
 import { SpotFix, canFix } from "@/components/studio/spot-fix"
@@ -179,9 +180,10 @@ function Asset({ id }: { id: string }) {
                   </CardHeader>
                   <CardContent className="grid gap-3">
                     {glb ? <GlbView src={versionUrl(id, version, glb.path)} className="aspect-square" /> : <div className="checker aspect-square rounded-lg" />}
-                    {canBrush(rec) && status !== "running" ? <PictureBrush key={`brush-${version}`} asset={id} record={rec} onStarted={setRun} /> : null}
-                    {canSkin(rec) && status !== "running" ? <NewSkin key={`skin-${version}`} asset={id} record={rec} onStarted={setRun} /> : null}
-                    {canFix(rec) && status !== "running" ? <SpotFix key={version} asset={id} record={rec} onStarted={setRun} /> : null}
+                    {canBrush(rec) && !canRecut(rec) && status !== "running" ? <PictureBrush key={`brush-${version}`} asset={id} record={rec} onStarted={setRun} /> : null}
+                    {canSkin(rec) && !canRecut(rec) && status !== "running" ? <NewSkin key={`skin-${version}`} asset={id} record={rec} onStarted={setRun} /> : null}
+                    {canRecut(rec) && status !== "running" ? <NeckCut key={`neck-${version}`} asset={id} record={rec} onStarted={setRun} /> : null}
+                    {canFix(rec) && !canRecut(rec) && status !== "running" ? <SpotFix key={version} asset={id} record={rec} onStarted={setRun} /> : null}
                     {raw && glb && raw.path !== glb.path ? <Button variant="outline" size="sm" onClick={() => setOpened(file(raw.path))}>Show the raw source</Button> : null}
                   </CardContent>
                 </Card>

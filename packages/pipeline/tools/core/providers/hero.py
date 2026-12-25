@@ -93,7 +93,8 @@ class HeadGraft(_Hero):
 
     def run(self, ctx: StageContext) -> StageOutput:
         out = ctx.work_dir / "grafted.glb"
-        text = self._worker(ctx, "graft", "--body", ctx.inputs["body"], "--rig", ctx.inputs["rig"],
+        cut = ctx.params.get("neck_cut")
+        text = self._worker(ctx, "graft", *(["--neck-cut", str(cut)] if cut is not None else []), "--body", ctx.inputs["body"], "--rig", ctx.inputs["rig"],
                             "--cutout", ctx.inputs["cutout"], "--head", ctx.inputs["head"],
                             "--head-cutout", ctx.inputs["head_cutout"], "--crop", ctx.inputs["crop"], "--out", out)
         if not out.is_file():

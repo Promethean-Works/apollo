@@ -24,7 +24,7 @@ use old paths (`backend/`, `app/`, `lib/server/`).
   check passed. Not tried: a skin of a prop, of a one-view model or of a spot-fixed version. Still open from phase 2: retopology and
   LOD normal maps.
   Hero face done (PIPELINES §2l): one real run passed validation; the collar join is ragged.
-  Next idea for it: a way to set the cut height by hand (AssetFurnace has one).
+  Neck cut by hand is done (`neck_cut`, `graft_version`); a skin-to-shirt jagged edge remains.
   Models and dependencies installs system programs (brew/winget), the AI environment and
   blender-kiln (`tools/core/system_packages.py`, `kiln_setup.py`). No package-manager install was
   run (everything is already on this Mac); winget and Linux are untested.

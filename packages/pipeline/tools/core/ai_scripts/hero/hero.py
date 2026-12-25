@@ -10,8 +10,8 @@ whose middle sits inside the head's height (the neck when it carries hair or a c
 That needs no names and no hand-drawn box, and matched the hand-picked heads on both
 characters it was tried on (warrior: one bone; elf: head + neck).
 
-Copied for Apollo from image-to-3dlab commit 019edc4 (Apache-2.0; see THIRD_PARTY_NOTICES.md), unchanged but for this note
-and the steps now being run by `run.py`.
+Copied for Apollo from image-to-3dlab commit 019edc4 (Apache-2.0; see THIRD_PARTY_NOTICES.md), with the steps run by
+`run.py`. Changed for Apollo: a cut height given by a person measures the neck itself (`neck_tube`).
 """
 from __future__ import annotations
 
@@ -35,6 +35,7 @@ LINER_SHRINK = 0.04       # the body's own head, kept as a liner under the new h
 LINER_TUCK = 0.97         # a liner vertex outside the new head pulls back to this of its surface
 LINER_REACH = 1.5         # liner work stops this many skull radii from the neck's centre line
 COLLAR_RATIO = 1.15       # a slice this much wider than the neck above it is a collar, not more neck
+NECK_MARGIN = 1.25         # how far past the neck's own radius still counts as neck below a given cut
 MIN_SLICE_POINTS = 20     # fewer points than this in a slice and its width is noise
 
 _COMPONENTS = {5121: np.uint8, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
@@ -162,6 +163,30 @@ def neck_ring(vertices: np.ndarray, real: np.ndarray, cut: float) -> tuple[np.nd
     axis = np.median(vertices[skull][:, [0, 2]], axis=0)
     radius = np.hypot(vertices[skull, 0] - axis[0], vertices[skull, 2] - axis[1])
     return axis, float(np.percentile(radius, 90))
+
+
+def neck_tube(head: np.ndarray, slices: int = 30) -> tuple[np.ndarray, float] | None:
+    """(centre as x, z; radius) of the new head's neck: its narrowest slice side to side, in the
+    lower 60%. Apollo's addition. Depth is taken from the back of that slice, since the chin juts
+    out in front of it. None when no slice has enough points to measure.
+
+    `neck_ring` measures from the skull's centre, which sits well forward of the neck, so a tight
+    ring from there cuts into the back of the neck and keeps scraps of collar in front.
+    """
+    y = head[:, 1]
+    low, height = y.min(), np.ptp(y)
+    found = []
+    for floor in np.linspace(low, low + 0.6 * height, 19):
+        part = head[(y >= floor) & (y < floor + height / slices)]
+        if len(part) < MIN_SLICE_POINTS:
+            continue
+        left, right = np.percentile(part[:, 0], [2, 98])
+        radius = (right - left) / 2
+        found.append((radius, (left + right) / 2, np.percentile(part[:, 2], 2) + radius))
+    if not found:
+        return None
+    radius, x, z = min(found)
+    return np.array([x, z]), float(radius) * NECK_MARGIN
 
 
 def head_cut(body: np.ndarray, real: np.ndarray, head: np.ndarray, cut: float | None,
@@ -315,7 +340,7 @@ def graft(full, head, full_box, head_box, crop, head_width, bone, shape, grow=No
     """Swap FULL's head region for HEAD (both trimesh meshes; HEAD is moved in place).
 
     CUT_AT: "neck" finds the neck (`neck_height`) and swaps only above it; a height (model
-    units) cuts there, e.g. one a person marked; None swaps the whole head region.
+    units) cuts there, e.g. one a person gave; None swaps the whole head region.
 
     1. The real head: FULL's head bones. 2. HEAD placed by the crop box, then on the real
     head at the same centre and height. 3. Fine line-up, position only. 4. FULL loses the
@@ -354,6 +379,8 @@ def graft(full, head, full_box, head_box, crop, head_width, bone, shape, grow=No
     keep = on_mask(*project(head.vertices, full_frame), ndimage.binary_dilation(outline, iterations=grow))
     cut = neck_height(full.vertices[real, 1], full.vertices[real, 0]) if cut_at == "neck" else cut_at
     axis, ring = neck_ring(full.vertices, real, cut) if cut is not None else (None, None)
+    if cut is not None and cut_at != "neck":
+        axis, ring = neck_tube(head.vertices) or (axis, ring)
     swap, in_head = head_cut(full.vertices, real, head.vertices, cut, axis, ring)
     keep &= in_head
     body_mesh = full.copy()

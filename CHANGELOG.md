@@ -11,6 +11,8 @@
   winget, showing the command first), creates the AI Python environment, and fetches blender-kiln at
   a pinned commit. A package manager itself is never installed, and Linux without Homebrew gets the
   command to run by hand.
+- Neck cut for hero faces: set the cut height as a percentage of the model's height (`neck_cut`, or
+  "Neck cut" on the asset page), and redo only the join from an earlier version (`graft_version`).
 - Hero face (`hero_face=yes` in `character-3d` from a picture): the head is cropped, upscaled with
   Real-ESRGAN, built on its own and grafted onto the body. The weights and the two new packages
   (`trimesh`, `rtree`) install from Models and dependencies. The collar join

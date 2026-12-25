@@ -3,6 +3,8 @@
 Last updated: 2026-12-25 (Claude Code). Sections below the next one describe the app before the move and
 use old paths (`backend/`, `app/`, `lib/server/`).
 
+**Start here: `docs/PLAN_NEXT.md`** (what is next, the owner's rules, open decisions).
+
 ## 2026-12-25 (latest): feature parity, phases 1 to 4 (branch `feat/feature-parity`)
 
 - Plan and status: `docs/FEATURE_PARITY.md`. Worktree: `../worktrees/apollo-feature-parity`.

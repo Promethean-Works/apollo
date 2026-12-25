@@ -154,6 +154,11 @@ class FolderIn(BaseModel):
     version: str | None = None
 
 
+class RobloxIn(FolderIn):
+    kind: Literal["prop", "character", "accessory"] | None = None
+    height_studs: float | None = Field(default=None, ge=0.05, le=2048)
+
+
 class DisclosureIn(FolderIn):
     format: Literal["both", "json", "md"] = "both"
 
@@ -241,6 +246,23 @@ def export_asset(
         args.append(f"--version={assets.check(assets.VERSION, body.version, 'version')}")
     out = run_json(project, "asset", "export", *args)
     audit.record(db, me.user.username, "studio.asset.export", f"{asset_id} to {body.to}"[:500])
+    return out
+
+
+@router.post("/assets/{asset_id}/roblox")
+def export_roblox(
+    asset_id: str, body: RobloxIn, project: Active, me: AdminUser, db: DbSession
+) -> dict:
+    """Write a Roblox-ready copy of a package into a chosen folder, with its checks."""
+    args = [assets.check(assets.ASSET_ID, asset_id, "asset id"), f"--to={_folder(body.to)}"]
+    if body.version:
+        args.append(f"--version={assets.check(assets.VERSION, body.version, 'version')}")
+    if body.kind:
+        args.append(f"--kind={body.kind}")
+    if body.height_studs is not None:
+        args.append(f"--height-studs={body.height_studs}")
+    out = run_json(project, "asset", "roblox", *args, timeout=900)
+    audit.record(db, me.user.username, "studio.asset.roblox", f"{asset_id} to {body.to}"[:500])
     return out
 
 

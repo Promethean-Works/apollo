@@ -7,6 +7,10 @@
   what is installed, what each download costs, its source and licence; install after you agree, with
   pinned revisions and a free-space check; remove the model sets Apollo itself downloaded. Programs
   on the system (Blender, Godot, FFmpeg, Git, CMake) are only reported.
+- Roblox export (the asset page's Export tab, and `asset roblox <id> --to <folder>`): a copy of a
+  packaged version sized in studs, with PNG maps, a check against Roblox's limits, import steps and
+  LICENSES.md. Too many triangles is reported, not fixed. Animations are left out. Not yet imported
+  into Roblox Studio from Apollo.
 
 ### Changed
 - `trellis-cpp` is now TRELLIS.2 run through the Pixal3D engine (`provider.source=trellis-cpp`; weights

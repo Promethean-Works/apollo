@@ -14,7 +14,7 @@ use old paths (`backend/`, `app/`, `lib/server/`).
   Front + back added.
   Four views and spot fix added.
   Picture brush added.
-  Skins done (PIPELINES §2h); next: phase 5.
+  Skins done (PIPELINES §2h). Phase 5: TRELLIS.2, the model manager and Roblox export (PIPELINES §2i; checked in Blender, not imported into Roblox Studio, which is not on this Mac).
   Real skin run (two-view rigged character, macOS): mesh, weights and motions byte-identical, Godot
   check passed. Not tried: a skin of a prop, of a one-view model or of a spot-fixed version. Still open from phase 2: retopology and
   LOD normal maps. Hunyuan3D opt-in comes in phase 5.

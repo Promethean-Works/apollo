@@ -183,6 +183,17 @@ picture whose cut-out moved more than 2 % stops the run before painting; try ano
 Not for four-view models, imported files or prop sheets. `skin_*`, `fix_version` and `spots` are not
 carried into later revisions.
 
+## 2i. Roblox export
+
+Not a stage: `asset roblox <id> --to <folder> [--version] [--kind] [--height-studs] [--longest-studs]`
+reads a packaged (so approved) version and writes `<folder>/<name>-<version>-roblox/`: `model.glb`
+sized in studs (1 stud = 0.28 m), `color`/`normal`/`roughness`/`metalness` PNGs, `check.json`,
+`HOW-TO-IMPORT.txt` and `LICENSES.md`. A prop sheet gets one folder per prop. LODs are not copied.
+Bones are rebuilt to rest without rotation and animations are removed, because Studio played them
+wrong in AssetFurnace's tests. The checks (20,000 triangles per mesh, 4,000 for an accessory, 2048 px
+textures, 4 bones per vertex) report and change nothing; lower `max_triangles` and run a new version
+to get under. Needs numpy and Pillow in the AI venv. An existing folder is never replaced.
+
 ## 3. Planned pipelines
 
 | Pipeline | Stages (summary) | Status |

@@ -12,6 +12,8 @@ import shutil
 import sys
 from pathlib import Path
 
+from tools.core import roblox
+
 
 def add_parsers(subparsers) -> None:
     hw = subparsers.add_parser("hardware", help="What this machine is: OS, CPU, memory, GPUs, disk")
@@ -98,6 +100,14 @@ def add_parsers(subparsers) -> None:
     ae.add_argument("--version", help="Default: latest exported version")
     ae.add_argument("--to", required=True, help="Destination folder")
     ae.add_argument("--json", action="store_true")
+    ax = asub.add_parser("roblox", help="Write a Roblox-ready copy of a packaged version into a folder")
+    ax.add_argument("id")
+    ax.add_argument("--version", help="Default: latest exported version")
+    ax.add_argument("--to", required=True, help="Destination folder; a new folder is made inside it")
+    ax.add_argument("--kind", choices=roblox.KINDS, help="Default: character if it has a skeleton, else prop")
+    ax.add_argument("--height-studs", type=float, help="Make it this tall (default: metres become studs)")
+    ax.add_argument("--longest-studs", type=float, help="Make its longest side this long (things lying down)")
+    ax.add_argument("--json", action="store_true")
     ad = asub.add_parser("disclosure", help="Steam AI-content disclosure report for one asset")
     ad.add_argument("id")
     ad.add_argument("--version", help="Default: every exported version")
@@ -439,28 +449,59 @@ def _handle(args: argparse.Namespace) -> int:
     if cmd == "disclosure":
         return _disclosure(args, lib)
     if cmd == "export":
-        asset = lib.get(args.id)
-        versions = [args.version] if args.version else list(reversed(asset["versions"]))
-        for ver in versions:
-            # A run may have named another engine than the asset's: look under each.
-            preferred = lib.asset_dir(args.id) / "exports" / asset.get("engine", "godot") / ver
-            found = [preferred] if preferred.is_dir() else sorted((lib.asset_dir(args.id) / "exports").glob(f"*/{ver}"))
-            for src in found[:1]:
-                dest = Path(args.to).expanduser()
-                dest.mkdir(parents=True, exist_ok=True)
-                copied = []
-                for pkg in src.iterdir():
-                    target = dest / pkg.name
-                    if target.exists():
-                        print(f"{target} already exists: not overwritten (remove it or choose another folder)", file=sys.stderr)
-                        return 1
-                    shutil.copytree(pkg, target)
-                    copied.append(str(target))
-                _print({"version": ver, "copied": copied}, args.json, f"Copied {ver} to " + ", ".join(copied))
-                return 0
-        print("No exported version found: run the pipeline to the package stage first", file=sys.stderr)
-        return 1
+        version, src = _exported(lib, args.id, args.version)
+        if not src:
+            print(NOT_EXPORTED, file=sys.stderr)
+            return 1
+        dest = Path(args.to).expanduser()
+        dest.mkdir(parents=True, exist_ok=True)
+        copied = []
+        for pkg in src.iterdir():
+            target = dest / pkg.name
+            if target.exists():
+                print(f"{target} already exists: not overwritten (remove it or choose another folder)", file=sys.stderr)
+                return 1
+            shutil.copytree(pkg, target)
+            copied.append(str(target))
+        _print({"version": version, "copied": copied}, args.json, f"Copied {version} to " + ", ".join(copied))
+        return 0
+    if cmd == "roblox":
+        version, src = _exported(lib, args.id, args.version)
+        if not src:
+            print(NOT_EXPORTED, file=sys.stderr)
+            return 1
+        package = next(p for p in src.iterdir() if p.is_dir())
+        try:
+            report = roblox.export_package(package, Path(args.to).expanduser() / f"{package.name}-{version}-roblox",
+                                           kind=args.kind, height_studs=args.height_studs,
+                                           longest_studs=args.longest_studs)
+        except roblox.RobloxError as e:
+            _print({"ok": False, "error": str(e)}, args.json, f"✗ {e}")
+            return 1
+        lines = [f"Roblox copy of {version} in {report['folder']}"]
+        for model in report["models"]:
+            size = " x ".join(f"{v:g}" for v in model["size_studs"] or [])
+            lines.append(f"{model['name']}: {model['triangles']:,} triangles, {size} studs")
+            lines += [f"  {c['level']}: {c['text']}" for c in model["checks"]]
+        _print({"version": version, **report}, args.json, "\n".join(lines))
+        return 0
     return 1
+
+
+NOT_EXPORTED = "No exported version found: run the pipeline to the package stage first"
+
+
+def _exported(lib, asset_id: str, wanted: str | None) -> tuple[str | None, Path | None]:
+    """The newest (or the wanted) version that has a package, and its export folder."""
+    asset = lib.get(asset_id)
+    exports = lib.asset_dir(asset_id) / "exports"
+    for ver in [wanted] if wanted else list(reversed(asset["versions"])):
+        # A run may have named another engine than the asset's: look under each.
+        preferred = exports / asset.get("engine", "godot") / ver
+        found = [preferred] if preferred.is_dir() else sorted(exports.glob(f"*/{ver}"))
+        if found:
+            return ver, found[0]
+    return None, None
 
 
 def _benchmark(args) -> int:

@@ -19,6 +19,7 @@ import { Choice, Confirm, Muted, PageTitle, Problem, done, failed } from "@/comp
 import { FileDialog, FileGrid, GlbView, type Shown } from "@/components/studio/file-preview"
 import { DecideButtons, DecideDialog, type Deciding } from "@/components/studio/gates"
 import { LicencePanel, StageTimeline, ValidationTable } from "@/components/studio/panels"
+import { RobloxExport } from "@/components/studio/roblox-export"
 import { RunView } from "@/components/studio/run-view"
 import { NewSkin, canSkin } from "@/components/studio/new-skin"
 import { PictureBrush, canBrush } from "@/components/studio/picture-brush"
@@ -291,6 +292,7 @@ function Asset({ id }: { id: string }) {
                           <Button variant="outline" onClick={() => copy("disclosure")} disabled={!dest}>Write disclosure</Button>
                         </div>
                       </div>
+                      <RobloxExport key={version} asset={id} version={version} to={dest} />
                     </CardContent>
                   ) : null}
                 </Card>

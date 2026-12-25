@@ -61,7 +61,8 @@ The table above is where Apollo started. Done since:
   fit-joint corrections, a Unity import of the renamed avatar.
 - **Phase 4, started:** Pixel Match. Front + back, four views, spot fix, picture brush, skins.
 - **Phase 5, started:** TRELLIS.2 (one real run; colours darker than Pixal3D's) and the studio's model
-  and dependency manager. Open: Hunyuan3D opt-in, Hero face, quadrupeds, Roblox export, Stable Fast 3D.
+  and dependency manager, Roblox export (checked in Blender; not yet imported into Roblox Studio).
+  Open: Hunyuan3D opt-in, Hero face, quadrupeds, Stable Fast 3D.
 
 ## Licences that limit parity
 

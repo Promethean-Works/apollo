@@ -121,6 +121,15 @@ Several props from one picture: `reference → cutout → source → props → v
 - `bone_names=unity`: Unity Humanoid names for the body. Finger bones keep their names.
 - `upright` is off unless asked for: fitting the tightest box tips a character with its arms out.
 
+## 2d. Pixel Match
+
+A model made from a picture is painted with that picture's own pixels wherever its camera can see
+(`mesh.paint-from-photo`, stage `pixel-match`, right after `source`; `prop-3d`, `prop-3d-from-brief`,
+`prop-sheet-3d` and `character-3d`). On by default; `pixel_match=no` skips it. The stage is left out
+when the model is made elsewhere or the AI venv lacks NumPy, Pillow, SciPy or OpenCV. The picture's
+lighting comes with its pixels, into the base colour. Sides the picture cannot see keep the
+generator's texture.
+
 ## 3. Planned pipelines
 
 | Pipeline | Stages (summary) | Status |

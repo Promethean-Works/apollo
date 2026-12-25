@@ -12,6 +12,7 @@ from tools.core.pipeline import (AWAITING_APPROVAL, ParamSpec, Pipeline, RunStat
 from tools.core.providers import StageContext, StageOutput
 from tools.core.providers.birefnet import BirefNet
 from tools.core.providers.blender import RECIPES
+from tools.core.providers.pixel_match import PixelMatch
 from tools.core.storage import now, read_json, slug
 
 SOURCES = {
@@ -233,6 +234,25 @@ def _package(state: RunState, ctx: StageContext) -> StageOutput:
 # --- prop-3d ---------------------------------------------------------------------------------------
 
 
+def _pixel_match(p: dict, provider: str) -> list[Stage]:
+    """The picture's own pixels on the model, when it was made here and the venv can paint."""
+    choice = p.get("pixel_match") or "yes"
+    if choice not in ("yes", "no"):
+        raise ValueError(f"pixel_match must be yes or no, not {choice!r}")
+    if choice == "no" or provider != "pixal3d" or not PixelMatch().detect().installed:
+        return []
+    return [Stage("pixel-match", capability="mesh.paint-from-photo", provider="pixel-match",
+                  title="Paint from the picture", timeout_s=1800, marks="generated",
+                  inputs={"mesh": "source:raw", "cameras": "source:cameras", "picture": "source:picture"})]
+
+
+def _made_from_picture(p: dict) -> tuple[list[Stage], str]:
+    """The stages up to a fresh mesh from a picture, and the "<stage>:<artifact>" of that mesh."""
+    stages = _prop3d_stages({**p, "source": "image"})
+    last = max(i for i, s in enumerate(stages) if s.id in ("source", "pixel-match"))
+    return stages[:last + 1], f"{stages[last].id}:mesh"
+
+
 def _prop3d_tail_stages(p: dict, mesh_name: str = "mesh", start_from: str = "source",
                         generated: bool = False) -> list[Stage]:
     """The shared prop-3d tail: inspect, process, validate, preview, engine check, package.
@@ -312,7 +332,12 @@ def _prop3d_stages(p: dict) -> list[Stage]:
         Stage("source", capability=cap, provider=src_provider, title="Make the mesh", params=src_params,
               inputs=src_inputs, marks="generated"),
     ]
-    stages += _prop3d_tail_stages(p, mesh_name=mesh_name, generated=source == "image")
+    start = "source"
+    if source == "image":
+        paint = _pixel_match(p, src_provider)
+        stages += paint
+        start = "pixel-match" if paint else start
+    stages += _prop3d_tail_stages(p, mesh_name=mesh_name, start_from=start, generated=source == "image")
     return stages
 
 
@@ -337,7 +362,9 @@ def _prop3d_from_brief_stages(p: dict) -> list[Stage]:
               title="Make the mesh from the cutout", inputs={"image": "cutout:image"}, marks="generated",
               approval="after"),
     ]
-    stages += _prop3d_tail_stages(p, mesh_name="mesh", generated=True)
+    paint = _pixel_match(p, "pixal3d")
+    stages += paint
+    stages += _prop3d_tail_stages(p, mesh_name="mesh", start_from="pixel-match" if paint else "source", generated=True)
     return stages
 
 
@@ -356,6 +383,8 @@ PROP_3D = Pipeline(
                   help="optional; its name: must match the asset name", show_when={"source": ["kiln"]}),
         ParamSpec("image", "Picture of the object", "file", None, help="PNG/JPEG, one object, plain background",
                   show_when={"source": ["image"]}),
+        ParamSpec("pixel_match", "Paint from the picture", "choice", "yes", ["yes", "no"],
+                  help="copy the picture's own pixels onto the parts it can see", show_when={"source": ["image"]}),
         ParamSpec("image_licence", "Picture's licence", "choice", "unknown",
                   ["unknown", "not-applicable", "commercial-clear", "conditional", "non-commercial"],
                   show_when={"source": ["image"]}),
@@ -425,9 +454,7 @@ def _character_3d_stages(p: dict) -> list[Stage]:
         if seed is None:
             seed = random.randrange(2 ** 31)
             p["seed"] = seed
-        stages = _prop3d_stages({**p, "source": "image"})
-        stages = stages[:next(i for i, s in enumerate(stages) if s.id == "source") + 1]
-        mesh = "source:mesh"
+        stages, mesh = _made_from_picture(p)
     else:
         stages = [Stage("source", capability="source.import", provider="file-import", title="Import the mesh",
                         params={"path": _required(p, "path", "a GLB file"), "licence": p.get("licence") or "unknown",
@@ -490,6 +517,8 @@ CHARACTER_3D = Pipeline(
         ParamSpec("source", "Where the mesh comes from", "choice", "import", ["import", "image"],
                   "image: a picture of the character standing in an A or T pose"),
         ParamSpec("image", "Picture of the character", "file", None, show_when={"source": ["image"]}),
+        ParamSpec("pixel_match", "Paint from the picture", "choice", "yes", ["yes", "no"],
+                  help="copy the picture's own pixels onto the parts it can see", show_when={"source": ["image"]}),
         ParamSpec("image_licence", "Picture's licence", "choice", "unknown",
                   ["unknown", "not-applicable", "commercial-clear", "conditional", "non-commercial"],
                   show_when={"source": ["image"]}),
@@ -577,9 +606,7 @@ def _prop_sheet_stages(p: dict) -> list[Stage]:
         p["seed"] = seed
     stages: list[Stage] = []
     if (p.get("source") or "image") == "image":
-        stages = _prop3d_stages({**p, "source": "image"})
-        stages = stages[:next(i for i, s in enumerate(stages) if s.id == "source") + 1]
-        mesh = "source:mesh"
+        stages, mesh = _made_from_picture(p)
     else:
         stages.append(Stage("source", capability="source.import", provider="file-import", title="Import the sheet mesh",
                             params={"path": _required(p, "path", "a GLB file"), "licence": p.get("licence") or "unknown",
@@ -608,6 +635,8 @@ PROP_SHEET_3D = Pipeline(
         ParamSpec("source", "Where the sheet comes from", "choice", "image", ["image", "import"],
                   "image: a picture of separate props with space between them · import: a GLB holding them"),
         ParamSpec("image", "Picture of the props", "file", None, show_when={"source": ["image"]}),
+        ParamSpec("pixel_match", "Paint from the picture", "choice", "yes", ["yes", "no"],
+                  help="copy the picture's own pixels onto the parts it can see", show_when={"source": ["image"]}),
         ParamSpec("image_licence", "Picture's licence", "choice", "unknown",
                   ["unknown", "not-applicable", "commercial-clear", "conditional", "non-commercial"],
                   show_when={"source": ["image"]}),

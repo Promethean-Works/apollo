@@ -7,8 +7,11 @@ import struct
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from tools.core import glb, pipelines
+from tools.core.providers import ProviderStatus
+from tools.core.providers.pixel_match import PixelMatch
 
 
 class CharacterPipelineTest(unittest.TestCase):
@@ -32,6 +35,18 @@ class CharacterPipelineTest(unittest.TestCase):
             stages = self.build(source="image", image="a.png", **params)
             return stages["process"].params["upright"]
         self.assertEqual((upright(), upright(upright="yes")), (False, True))
+
+    def test_a_picture_is_painted_back_unless_turned_off(self):
+        with mock.patch.object(PixelMatch, "detect", return_value=ProviderStatus(True)):
+            for name in ("character-3d", "prop-3d", "prop-sheet-3d"):
+                stages = {s.id: s for s in pipelines.get(name).build(
+                    {"name": "x", "source": "image", "image": "a.png"})}
+                self.assertEqual(stages["pixel-match"].inputs["mesh"], "source:raw", name)
+                after = stages["props" if name == "prop-sheet-3d" else "process"]
+                self.assertEqual(after.inputs["mesh"], "pixel-match:mesh", name)
+            off = pipelines.get("prop-3d").build({"name": "x", "source": "image", "image": "a.png",
+                                                  "pixel_match": "no"})
+            self.assertNotIn("pixel-match", [s.id for s in off])
 
     def test_motions_need_the_learned_rig(self):
         for params in ({"motions": "walk"}, {"bone_names": "unity"}):

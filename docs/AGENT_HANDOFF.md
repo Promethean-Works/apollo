@@ -3,14 +3,15 @@
 Last updated: 2026-12-25 (Claude Code). Sections below the next one describe the app before the move and
 use old paths (`backend/`, `app/`, `lib/server/`).
 
-## 2026-12-25 (latest): feature parity, phases 1 and 2 (branch `feat/feature-parity`, not committed)
+## 2026-12-25 (latest): feature parity, phases 1 to 4 (branch `feat/feature-parity`)
 
 - Plan and status: `docs/FEATURE_PARITY.md`. Worktree: `../worktrees/apollo-feature-parity`.
 - Engine for this Mac: `~/apollo/engines/pixal3d.cpp` (built by `tools.core.pixal3d_setup`; the
   weights are hard links to AssetFurnace's, so deleting `~/assetfurnace` keeps them).
 - Verified on macOS arm64: pipeline and server tests, ruff, a real Pixal3D run.
 - Not verified: web checks (no web code changed), setup from a fresh download, Windows, Linux.
-- Phase 3 done: see `docs/FEATURE_PARITY.md`. Next: phase 4. Still open from phase 2: retopology and
+- Phases 1-3 are committed (not pushed). Phase 4 started: Pixel Match. See `docs/FEATURE_PARITY.md`.
+  Next: front + back and four views, picture brush, spot fix, skins. Still open from phase 2: retopology and
   LOD normal maps. Hunyuan3D opt-in comes in phase 5.
 - `apollo_check.gd` logs `!is_inside_tree()` on every Godot check (older than this work).
 

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import struct
 import sys
 from pathlib import Path
@@ -124,9 +125,17 @@ class Pixal3D(Provider):
         procs.run(argv, ctx.log, cwd=setup.engine_dir(), env=env, timeout_s=ctx.timeout_s, cancelled=ctx.cancelled)
         if not out.exists():
             raise RuntimeError("Pixal3D finished but wrote no GLB; see the log")
+        # For Pixel Match: the model as the engine wrote it, with the camera it was made with.
+        extra, extra_kinds = {}, {}
+        cameras, picture = out.with_suffix(".svviews") / "transforms.json", out.with_suffix(".svviews") / "input.png"
+        if cameras.is_file() and picture.is_file():
+            raw = ctx.work_dir / "unturned.glb"
+            shutil.copy2(out, raw)
+            extra = {"raw": raw, "cameras": cameras, "picture": picture}
+            extra_kinds = {"raw": "mesh.unturned", "cameras": "cameras.json", "picture": "image.png"}
         face_front(out)
         return StageOutput(
-            {"mesh": out}, kinds={"mesh": "mesh.glb"}, model="pixal3d-sv-q8_0-v1", seed=seed,
+            {"mesh": out, **extra}, kinds={"mesh": "mesh.glb", **extra_kinds}, model="pixal3d-sv-q8_0-v1", seed=seed,
             metadata={"engine_commit": setup.COMMIT, "weights_revision": setup.WEIGHTS_REVISION,
                       "steps": steps, "guidance": float(GUIDANCE), "resolution": 1024,
                       "input_sha256": setup.sha256(image), "engine_matting": matte},

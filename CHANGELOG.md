@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased: feature parity with AssetFurnace, phase 4
+
+### Added
+- Pixel Match: a model made from a picture is painted with the picture's own pixels where the
+  picture can see it (`pixel_match`, on by default).
+
 ## Unreleased: feature parity with AssetFurnace, phase 3
 
 ### Added

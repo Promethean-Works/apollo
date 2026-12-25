@@ -9,6 +9,8 @@ Version 2.0 (the same text as Apollo's `LICENSE`):
 - `packages/pipeline/tools/core/providers/pixal3d.py`: the guidance value, step default and front turn.
 - `packages/pipeline/tools/core/blender_scripts/split_props.py`: grouping loose parts into props, and their order.
 - `packages/pipeline/tools/core/blender_scripts/upright.py`: `square_up`.
+- `packages/pipeline/tools/core/ai_scripts/pixel_match/`: `photo_paint.py`, `view_align.py` and
+  `side_paint.py` (imports changed).
 
 Its NOTICE file:
 

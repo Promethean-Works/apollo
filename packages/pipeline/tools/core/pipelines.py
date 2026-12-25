@@ -10,6 +10,7 @@ from pathlib import Path
 from tools.core import engines, validation
 from tools.core.pipeline import (AWAITING_APPROVAL, ParamSpec, Pipeline, RunState, Stage, StageFailed)
 from tools.core.providers import StageContext, StageOutput
+from tools.core.providers.birefnet import BirefNet
 from tools.core.providers.blender import RECIPES
 from tools.core.storage import now, read_json, slug
 
@@ -17,7 +18,7 @@ SOURCES = {
     # source choice -> (stage capability, default provider, artifact name of the mesh, input wiring)
     "procedural": ("mesh.generate.procedural", "blender-procedural"),
     "kiln": ("mesh.compile.from-text", "kiln3d"),
-    "image": ("mesh.generate.from-image", "assetfurnace-pixal3d"),
+    "image": ("mesh.generate.from-image", "pixal3d"),
     "import": ("source.import", "file-import"),
 }
 
@@ -34,6 +35,24 @@ def _number(p: dict, name: str, default: float | None, whole: bool = False) -> f
     if not 0 < number < float("inf") or (whole and not number.is_integer()):
         raise ValueError(f"{name} must be a {'whole number' if whole else 'number'} above zero")
     return int(number) if whole else number
+
+
+def _levels(p: dict) -> int:
+    """How many lighter copies to make: 0 (none, the default) to 3."""
+    value = p.get("lods")
+    if value is None or str(value) in ("", "0"):
+        return 0
+    if str(value) not in ("1", "2", "3"):
+        raise ValueError(f"lods must be 0 to 3, not {value!r}")
+    return int(value)
+
+
+def _texture_format(p: dict) -> str:
+    """`keep` leaves each texture as it came; `webp` re-encodes them all, much smaller."""
+    value = p.get("texture_format") or "keep"
+    if value not in ("keep", "webp"):
+        raise ValueError(f"texture_format must be keep or webp, not {value!r}")
+    return value
 
 
 def _upright(p: dict, generated: bool) -> bool:
@@ -163,6 +182,11 @@ def _package(state: RunState, ctx: StageContext) -> StageOutput:
     glb_path = pkg / f"{name}.glb"
     shutil.copy2(state.version_dir / main["path"], glb_path)
     files = {"mesh": glb_path}
+    for level in (1, 2, 3):
+        lod = record["artifacts"].get(f"lods:lod{level}")
+        if lod:
+            files[f"lod{level}"] = pkg / f"{name}_LOD{level}.glb"
+            shutil.copy2(state.version_dir / lod["path"], files[f"lod{level}"])
     for key, fname in (("validation", "validation.json"), ("engine_validation", "engine-validation.json")):
         if record.get(key):
             shutil.copy2(state.version_dir / record[key]["report"], pkg / fname)
@@ -185,7 +209,7 @@ def _package(state: RunState, ctx: StageContext) -> StageOutput:
     if dest.exists():
         shutil.rmtree(dest)
     shutil.copytree(pkg, dest / name)
-    return StageOutput(files, kinds={"mesh": "mesh.glb", "manifest": "report.json", "licences": "text.markdown",
+    return StageOutput(files, kinds={"mesh": "mesh.glb", "lod1": "mesh.glb", "lod2": "mesh.glb", "lod3": "mesh.glb", "manifest": "report.json", "licences": "text.markdown",
                                      "validation": "report.json", "engine_validation": "report.json"},
                        metadata={"export_dir": str(dest / name)})
 
@@ -211,6 +235,7 @@ def _prop3d_tail_stages(p: dict, mesh_name: str = "mesh", start_from: str = "sou
         Stage("process", capability="mesh.process", provider="blender-process", title="Clean up for a game engine",
               inputs={"mesh": f"{start_from}:{mesh_name}"}, marks="processed", timeout_s=1800,
               params={"max_triangles": budget, "target_height_m": height, "join": True, "make_uvs": True, "upright": _upright(p, generated),
+                      "texture_format": _texture_format(p),
                       "max_texture_px": _number(p, "max_texture_px", 2048, whole=True)}),
         Stage("validate", builtin=_validate_prop, title="Validate (prop-3d profile)", marks="validated",
               inputs={"mesh": "process:mesh", "processing": "process:report"},
@@ -219,6 +244,10 @@ def _prop3d_tail_stages(p: dict, mesh_name: str = "mesh", start_from: str = "sou
         Stage("preview", capability="render.preview.png", provider="blender-thumbnail", title="Preview thumbnail",
               inputs={"mesh": "process:mesh"}, params={"size": 512}, timeout_s=600, optional=True),
     ]
+    lods = _levels(p)
+    if lods:
+        stages.append(Stage("lods", capability="mesh.lod", provider="blender-lod", title="Levels of detail",
+                            inputs={"mesh": "process:mesh"}, params={"levels": lods}, timeout_s=1800))
     stages += engines.engine_tail_stages(
         engine, p, "process:mesh",
         timeout_s=900 if engine.id in ("godot", "unreal", "unity") else None,
@@ -254,6 +283,11 @@ def _prop3d_stages(p: dict) -> list[Stage]:
                             params={"path": _required(p, "image", "a picture"), "licence": p.get("image_licence") or "unknown",
                                     "licence_note": p.get("image_licence_note") or ""}))
         src_inputs = {"image": "reference:source"}
+        # Cut the subject out here when BiRefNet is set up; otherwise the 3D provider does it.
+        if BirefNet().detect().installed:
+            stages.append(Stage("cutout", capability="image.remove-background", provider="birefnet",
+                                title="Remove the background", inputs={"image": "reference:source"}))
+            src_inputs = {"image": "cutout:image"}
     elif source == "import":
         src_params = {"path": _required(p, "path", "a GLB file"), "licence": p.get("licence") or "unknown", "licence_note": p.get("licence_note") or ""}
     mesh_name = "source" if source == "import" else "mesh"
@@ -283,7 +317,7 @@ def _prop3d_from_brief_stages(p: dict) -> list[Stage]:
               marks="generated"),
         Stage("cutout", capability="image.remove-background", provider="birefnet", title="Remove the background",
               inputs={"image": "concept:image"}, marks="generated"),
-        Stage("source", capability="mesh.generate.from-image", provider="assetfurnace-pixal3d",
+        Stage("source", capability="mesh.generate.from-image", provider="pixal3d",
               title="Make the mesh from the cutout", inputs={"image": "cutout:image"}, marks="generated",
               approval="after"),
     ]
@@ -309,9 +343,9 @@ PROP_3D = Pipeline(
         ParamSpec("image_licence", "Picture's licence", "choice", "unknown",
                   ["unknown", "not-applicable", "commercial-clear", "conditional", "non-commercial"],
                   show_when={"source": ["image"]}),
-        ParamSpec("provider.source", "Image-to-3D provider", "choice", "assetfurnace-pixal3d",
-                  ["assetfurnace-pixal3d", "meshy"],
-                  help="Pixal3D runs locally via AssetFurnace; Meshy is a remote paid service that uploads your image",
+        ParamSpec("provider.source", "Image-to-3D provider", "choice", "pixal3d",
+                  ["pixal3d", "meshy"],
+                  help="Pixal3D runs on this machine; Meshy is a remote paid service that uploads your image",
                   show_when={"source": ["image"]}),
         ParamSpec("path", "GLB file", "file", None, show_when={"source": ["import"]}),
         ParamSpec("licence", "File's licence", "choice", "unknown",
@@ -325,7 +359,11 @@ PROP_3D = Pipeline(
         ParamSpec("seed", "Seed", "number", 1),
         ParamSpec("target_height_m", "Height (m)", "number", 1.0, help="scaled to this; leave empty to keep"),
         ParamSpec("max_triangles", "Triangle budget", "number", 20000),
+        ParamSpec("texture_format", "Texture format", "choice", "keep", ["keep", "webp"],
+                  help="webp: smaller files; Godot reads it, check other engines"),
         ParamSpec("max_texture_px", "Max texture size (px)", "number", 2048),
+        ParamSpec("lods", "Levels of detail", "choice", "0", ["0", "1", "2", "3"],
+                  help="lighter copies with 1/2, 1/4 and 1/8 of the triangles, packaged beside the model"),
     ],
     build=_prop3d_stages, main_artifact="process:mesh")
 
@@ -344,7 +382,11 @@ PROP_3D_FROM_BRIEF = Pipeline(
                   help="auto: the generated model is straightened"),
         ParamSpec("target_height_m", "Height (m)", "number", 1.0, help="scaled to this; leave empty to keep"),
         ParamSpec("max_triangles", "Triangle budget", "number", 20000),
+        ParamSpec("texture_format", "Texture format", "choice", "keep", ["keep", "webp"],
+                  help="webp: smaller files; Godot reads it, check other engines"),
         ParamSpec("max_texture_px", "Max texture size (px)", "number", 2048),
+        ParamSpec("lods", "Levels of detail", "choice", "0", ["0", "1", "2", "3"],
+                  help="lighter copies with 1/2, 1/4 and 1/8 of the triangles, packaged beside the model"),
     ],
     build=_prop3d_from_brief_stages, main_artifact="process:mesh")
 
@@ -400,7 +442,127 @@ CHARACTER_3D = Pipeline(
     ],
     build=_character_3d_stages, main_artifact="rig:mesh")
 
-PIPELINES: dict[str, Pipeline] = {p.id: p for p in (PROP_3D, PROP_3D_FROM_BRIEF, CHARACTER_3D)}
+# --- prop-sheet-3d ---------------------------------------------------------------------------------
+
+
+def _sheet_props(state: RunState) -> list[str]:
+    """The prop names the split made, in reading order."""
+    return sorted(a["name"] for a in state.record["artifacts"].values()
+                  if a["stage"] == "props" and a["name"].startswith("prop_") and "_lod" not in a["name"])
+
+
+def _validate_sheet(state: RunState, ctx: StageContext) -> StageOutput:
+    details = {p["name"]: p for p in read_json(ctx.inputs["report"])["props"]}
+    results = {}
+    for name in _sheet_props(state):
+        mesh = state.artifact_path(f"props:{name}")
+        params = {**ctx.params, "target_height_m": details[name]["height_m"]}
+        results[name] = validation.validate_prop_3d(mesh, params, details[name]["processing"]).to_dict()
+    out = ctx.work_dir / "validation.json"
+    out.write_text(json.dumps({"profile": "prop-3d", "props": results}, indent=2))
+    passed = all(r["passed"] for r in results.values())
+    counts = {k: sum(r["counts"][k] for r in results.values()) for k in next(iter(results.values()))["counts"]}
+    state.record["validation"] = {"profile": "prop-3d", "passed": passed, "counts": counts,
+                                  "report": out.relative_to(state.version_dir).as_posix()}
+    if not passed:
+        failed = [n for n, r in results.items() if not r["passed"]]
+        raise StageFailed(f"validation failed for {', '.join(failed)}; see the report")
+    return StageOutput({"report": out}, kinds={"report": "report.json"}, metadata=counts)
+
+
+def _package_sheet(state: RunState, ctx: StageContext) -> StageOutput:
+    record = state.record
+    asset = state.library.get(record["asset_id"])
+    engine = record["params"].get("engine") or asset.get("engine", "godot")
+    name = slug(asset["name"])
+    pkg = ctx.work_dir / name
+    pkg.mkdir(parents=True)
+    files = {}
+    for ref, art in record["artifacts"].items():
+        if art["stage"] == "props" and art["kind"] == "mesh.glb":
+            prop = art["name"].replace("_lod", "_LOD")
+            files[art["name"]] = pkg / f"{name}_{prop}.glb"
+            shutil.copy2(state.version_dir / art["path"], files[art["name"]])
+    files["validation"] = pkg / "validation.json"
+    shutil.copy2(state.version_dir / record["validation"]["report"], files["validation"])
+    main = record["artifacts"][f"props:{_sheet_props(state)[0]}"]
+    files["licences"] = pkg / "LICENSES.md"
+    files["licences"].write_text(_licences_md(record, main))
+    manifest = {"schema": "apollo.asset-manifest/1", "exported_at": now(), "engine": engine,
+                "asset": {k: asset[k] for k in ("id", "name", "category", "brief", "tags")},
+                "version": record["version"], "pipeline": record["pipeline"], "params": record["params"],
+                "plan": record["plan"], "artifacts": record["artifacts"], "validation": record.get("validation"),
+                "licence": main.get("licence"), "files": {k: p.name for k, p in files.items()}}
+    files["manifest"] = pkg / f"{name}.asset-manifest.json"
+    files["manifest"].write_text(json.dumps(manifest, indent=2))
+    dest = state.library.asset_dir(record["asset_id"]) / "exports" / engine / record["version"]
+    if dest.exists():
+        shutil.rmtree(dest)
+    shutil.copytree(pkg, dest / name)
+    kinds = {k: "mesh.glb" for k in files if k.startswith("prop_")}
+    return StageOutput(files, kinds={**kinds, "manifest": "report.json", "licences": "text.markdown",
+                                     "validation": "report.json"}, metadata={"export_dir": str(dest / name)})
+
+
+def _prop_sheet_stages(p: dict) -> list[Stage]:
+    """One picture (or GLB) holding several props -> each split out, cleaned, validated and packaged."""
+    budget = _number(p, "max_triangles", 5000, whole=True)
+    texture = _number(p, "max_texture_px", 2048, whole=True)
+    seed = p.get("seed")
+    if seed is None:
+        seed = random.randrange(2 ** 31)
+        p["seed"] = seed
+    stages: list[Stage] = []
+    if (p.get("source") or "image") == "image":
+        stages = _prop3d_stages({**p, "source": "image"})
+        stages = stages[:next(i for i, s in enumerate(stages) if s.id == "source") + 1]
+        mesh = "source:mesh"
+    else:
+        stages.append(Stage("source", capability="source.import", provider="file-import", title="Import the sheet mesh",
+                            params={"path": _required(p, "path", "a GLB file"), "licence": p.get("licence") or "unknown",
+                                    "licence_note": p.get("licence_note") or ""}, marks="generated"))
+        mesh = "source:source"
+    stages += [
+        Stage("props", capability="mesh.split-props", provider="blender-props", title="Split into props",
+              inputs={"mesh": mesh}, marks="processed", timeout_s=3600,
+              params={"max_triangles": budget, "target_height_m": _number(p, "target_height_m", None),
+                      "lods": _levels({"lods": p.get("lods", "2")}), "max_texture_px": texture, "upright": True,
+                      "texture_format": _texture_format(p)}),
+        Stage("validate", builtin=_validate_sheet, title="Validate each prop", marks="validated",
+              inputs={"report": "props:report"}, params={"max_triangles": budget, "max_texture_px": texture},
+              approval="after"),
+        Stage("package", builtin=_package_sheet, title="Package the props", inputs={"report": "validate:report"},
+              marks="exported", approval="before"),
+    ]
+    return stages
+
+
+PROP_SHEET_3D = Pipeline(
+    id="prop-sheet-3d", title="Prop sheet", category="prop",
+    description="Several props from one picture: make one mesh of the whole sheet, split it, clean and validate "
+                "each prop, and package them together. No engine import check yet.",
+    params=[
+        ParamSpec("source", "Where the sheet comes from", "choice", "image", ["image", "import"],
+                  "image: a picture of separate props with space between them · import: a GLB holding them"),
+        ParamSpec("image", "Picture of the props", "file", None, show_when={"source": ["image"]}),
+        ParamSpec("image_licence", "Picture's licence", "choice", "unknown",
+                  ["unknown", "not-applicable", "commercial-clear", "conditional", "non-commercial"],
+                  show_when={"source": ["image"]}),
+        ParamSpec("path", "GLB file", "file", None, show_when={"source": ["import"]}),
+        ParamSpec("licence", "File's licence", "choice", "unknown",
+                  ["unknown", "not-applicable", "commercial-clear", "conditional", "non-commercial"],
+                  show_when={"source": ["import"]}),
+        ParamSpec("seed", "Seed", "number", 1),
+        ParamSpec("target_height_m", "Height of the tallest (m)", "number", 1.0, help="the others keep their relative size"),
+        ParamSpec("max_triangles", "Triangles per prop", "number", 5000),
+        ParamSpec("texture_format", "Texture format", "choice", "keep", ["keep", "webp"],
+                  help="webp: smaller files; Godot reads it, check other engines"),
+        ParamSpec("max_texture_px", "Max texture size (px)", "number", 2048),
+        ParamSpec("lods", "Levels of detail", "choice", "2", ["0", "1", "2", "3"]),
+    ],
+    build=_prop_sheet_stages, main_artifact="props:prop_01")
+
+PIPELINES: dict[str, Pipeline] = {p.id: p for p in (PROP_3D, PROP_3D_FROM_BRIEF, PROP_SHEET_3D, CHARACTER_3D)}
 
 
 def get(pipeline_id: str) -> Pipeline:

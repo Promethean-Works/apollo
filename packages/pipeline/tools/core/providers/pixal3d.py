@@ -1,0 +1,133 @@
+"""Pixal3D: one picture of an object -> textured GLB, through the pixal3d.cpp C++/GGML engine.
+
+Runs `trellis-cli` directly. Set the engine up with `python -m tools.core.pixal3d_setup`;
+this provider never downloads anything. The tuned guidance value, the default step count and
+the turn to face +Z are adapted from AssetFurnace (Apache-2.0, commit 019edc4,
+scripts/pixal3d_generate.py); see THIRD_PARTY_NOTICES.md.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import struct
+import sys
+from pathlib import Path
+
+from tools.core import pixal3d_setup as setup
+from tools.core import procs
+from tools.core.licensing import LicenceRecord
+from tools.core.providers import Capability, Provider, ProviderStatus, Requirements, StageContext, StageOutput
+
+# The 20 degree camera the single-view weights are designed around, in radians.
+FOV = "0.3490658503988659"
+# Structure guidance. The engine's default of 7.5 can drop thin parts; 10 keeps them.
+GUIDANCE = "10.0"
+# Steps per flow on a patched build; the engine's own count is 12.
+FAST_STEPS = 8
+
+SETUP_HINT = ("python -m tools.core.pixal3d_setup (in packages/pipeline): builds the engine and fetches "
+              "9.3 GB of weights after asking")
+
+MATTE_LICENCE = LicenceRecord("BiRefNet weights (GGUF, engine background removal)", "commercial-clear",
+                              weights_licence="MIT", source_url="https://huggingface.co/ZhengPeng7/BiRefNet",
+                              verified_on="2026-12-18")
+
+
+def has_alpha(image: Path) -> bool:
+    """True when a PNG carries an alpha channel or a transparency chunk."""
+    data = image.read_bytes()
+    if data[:8] != b"\x89PNG\r\n\x1a\n":
+        return False
+    return data[25] in (4, 6) or b"tRNS" in data[:data.find(b"IDAT")]
+
+
+def face_front(glb: Path) -> None:
+    """The engine writes models facing -Z; glTF's front is +Z. Turn the scene half way about Y."""
+    data = glb.read_bytes()
+    magic, version, _ = struct.unpack_from("<4sII", data, 0)
+    length, kind = struct.unpack_from("<I4s", data, 12)
+    if magic != b"glTF" or kind != b"JSON":
+        raise RuntimeError("the engine did not write a GLB")
+    gltf = json.loads(data[20:20 + length])
+    nodes = gltf.setdefault("nodes", [])
+    for scene in gltf.get("scenes", []):
+        nodes.append({"name": "front", "rotation": [0, 1, 0, 0], "children": scene.get("nodes", [])})
+        scene["nodes"] = [len(nodes) - 1]
+    body = json.dumps(gltf, separators=(",", ":")).encode()
+    body += b" " * (-len(body) % 4)
+    rest = data[20 + length:]
+    header = struct.pack("<4sIII4s", b"glTF", version, 20 + len(body) + len(rest), len(body), b"JSON")
+    glb.write_bytes(header + body + rest)
+
+
+class Pixal3D(Provider):
+    id = "pixal3d"
+    name = "Pixal3D"
+    kind = "local-process"
+    homepage = "https://github.com/raven38/pixal3d.cpp"
+    generative_ai = True
+    install_hint = SETUP_HINT
+    capabilities = [Capability("mesh.generate.from-image",
+                               "Textured GLB from one picture of the object (Pixal3D single-view, C++/GGML)",
+                               inputs={"image": "image.png", "seed": "int"}, outputs={"mesh": "mesh.glb"})]
+    requirements = Requirements(
+        os=("macos", "linux", "windows"), accelerators=("metal", "cuda", "rocm"),
+        min_memory_gb=16, recommended_memory_gb=32, disk_gb=10,
+        evidence="AssetFurnace README (32 GB Macs recommended). Run here through AssetFurnace's script: 511 s on "
+                 "M1 Pro 16 GB (docs/RESEARCH/HARDWARE.md). Windows and Linux builds are not verified")
+    licences = [
+        LicenceRecord("pixal3d.cpp code", "not-applicable", code_licence="MIT",
+                      source_url="https://github.com/raven38/pixal3d.cpp", verified_on="2026-12-25"),
+        LicenceRecord("Pixal3D flow weights (raven38/pixal3d-sv-q8_0-v1)", "commercial-clear",
+                      weights_licence="MIT", source_url="https://huggingface.co/raven38/pixal3d-sv-q8_0-v1",
+                      verified_on="2026-12-18"),
+        LicenceRecord("DINOv3 encoder (bundled)", "conditional", weights_licence="DINOv3 License",
+                      conditions=["Show 'Built with DINOv3' and include the DINOv3 licence"],
+                      source_url="https://ai.meta.com/resources/models-and-libraries/dinov3-license/",
+                      verified_on="2026-12-18"),
+    ]
+
+    def detect(self) -> ProviderStatus:
+        root = setup.engine_dir()
+        missing = []
+        if not setup.cli_path().is_file():
+            missing.append(f"engine not built ({setup.cli_path()}); run {SETUP_HINT}")
+        if not (setup.models_dir() / setup.MANIFEST).is_file():
+            missing.append(f"weights not found in {setup.models_dir()}")
+        return ProviderStatus(not missing, setup.COMMIT[:7], str(root), missing,
+                              message="" if missing else "Pixal3D ready")
+
+    def run(self, ctx: StageContext) -> StageOutput:
+        status = self.detect()
+        if not status.installed:
+            raise RuntimeError("; ".join(status.missing))
+        image = Path(ctx.inputs["image"]).resolve()
+        out = (ctx.work_dir / "pixal3d.glb").resolve()
+        seed = int(ctx.params.get("seed") if ctx.params.get("seed") is not None else 42)
+        steps = int(ctx.params.get("steps") or (FAST_STEPS if setup.steps_patched() else 12))
+        if steps != 12 and not setup.steps_patched():
+            raise RuntimeError("this engine build cannot change the step count; run the setup again")
+
+        matte = not has_alpha(image)    # an RGBA picture is taken as already cut out
+        argv: list = [setup.cli_path(), "--sv-image", image]
+        if matte:
+            argv += ["--bg-removal", "birefnet"]
+        argv += ["--fov", FOV, "--models", setup.models_dir().resolve(), "--seed", str(seed), "--res", "1024",
+                 "--pixal3d-weights", "sv", "--gss", GUIDANCE, out]
+        env = os.environ.copy()
+        env["PIXAL3D_STEPS"] = str(steps)
+        if sys.platform == "linux":
+            env["LD_LIBRARY_PATH"] = os.pathsep.join(
+                filter(None, [str(setup.cli_path().parent), env.get("LD_LIBRARY_PATH")]))
+        # The engine finds its GPU kernels relative to its own folder.
+        procs.run(argv, ctx.log, cwd=setup.engine_dir(), env=env, timeout_s=ctx.timeout_s, cancelled=ctx.cancelled)
+        if not out.exists():
+            raise RuntimeError("Pixal3D finished but wrote no GLB; see the log")
+        face_front(out)
+        return StageOutput(
+            {"mesh": out}, kinds={"mesh": "mesh.glb"}, model="pixal3d-sv-q8_0-v1", seed=seed,
+            metadata={"engine_commit": setup.COMMIT, "weights_revision": setup.WEIGHTS_REVISION,
+                      "steps": steps, "guidance": float(GUIDANCE), "resolution": 1024,
+                      "input_sha256": setup.sha256(image), "engine_matting": matte},
+            licences=[MATTE_LICENCE] if matte else [])

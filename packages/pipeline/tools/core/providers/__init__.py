@@ -1,6 +1,6 @@
 """The provider contract and registry. See docs/INTEGRATION_CONTRACT.md.
 
-A provider is anything that can do a capability: a generator (Pixal3D through AssetFurnace), a
+A provider is anything that can do a capability: a generator (Pixal3D), a
 processor (Blender), a checker (Godot's importer), a remote service. The core never names one;
 pipelines ask the registry for a capability and the user (or the pipeline's default) picks.
 """
@@ -192,7 +192,11 @@ class Registry:
             raise ValueError(f"provider {provider.id} registered twice")
         self._providers[provider.id] = provider
 
+    # Ids that saved plans may still name, and what replaced them.
+    RENAMED = {"assetfurnace-pixal3d": "pixal3d"}
+
     def get(self, provider_id: str) -> Provider:
+        provider_id = self.RENAMED.get(provider_id, provider_id)
         try:
             return self._providers[provider_id]
         except KeyError:
@@ -207,8 +211,8 @@ class Registry:
 
 def default_registry() -> Registry:
     """Every built-in provider. Third-party providers: see docs/PLUGIN_SDK.md."""
-    from tools.core.providers.assetfurnace import Pixal3D
-    from tools.core.providers.blender import BlenderProcessor, BlenderProcedural, BlenderThumbnail
+    from tools.core.providers.pixal3d import Pixal3D
+    from tools.core.providers.blender import BlenderLods, BlenderProcessor, BlenderProps, BlenderProcedural, BlenderThumbnail
     from tools.core.providers.comfyui import ComfyUI
     from tools.core.providers.godot import GodotImport
     from tools.core.providers.importer import FileImport
@@ -230,9 +234,7 @@ def default_registry() -> Registry:
     providers = [FileImport(), BlenderProcedural(), Pixal3D(), BlenderThumbnail(), BlenderProcessor(),
                  GltfInspector(), GodotImport(), Kiln3D(), Pagan(), Segan(), MfluxFlux2(), BirefNet(),
                  BlenderRigify(), TrellisCpp(), TwoD(), AceStep(), FfmpegAudio(),
-                 UnrealImport(), UnityImport(), ComfyUI(), Meshy()]
-    providers[2].generative_ai = True  # Pixal3D generates output from a model
-    providers[-10].generative_ai = True  # MFLUX FLUX.2 generates output from a model
+                 UnrealImport(), UnityImport(), ComfyUI(), BlenderLods(), BlenderProps(), Meshy()]
     for p in providers:
         reg.register(p)
     load_plugins(reg)

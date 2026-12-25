@@ -1,5 +1,25 @@
 # Changelog
 
+## Unreleased: feature parity with AssetFurnace, phase 1
+
+### Added
+- Levels of detail: `prop-3d` can package up to three lighter copies (`lods` 1 to 3).
+- Prop sheets: `prop-sheet-3d` splits one mesh holding several props, stands each up, cleans,
+  validates and packages them, with two levels of detail each. No engine import check yet.
+- Textures can be re-encoded as WebP (`texture_format=webp`).
+
+### Fixed
+- BiRefNet was counted as generative AI in the Steam disclosure.
+- Processing a model whose mesh sits under a moved or turned parent node lost that transform,
+  leaving the model off centre or facing the wrong way.
+
+### Changed
+- Picture-to-3D runs Pixal3D directly (provider `pixal3d`); AssetFurnace is no longer needed.
+  Set the engine up with `python -m tools.core.pixal3d_setup`. Saved plans that name
+  `assetfurnace-pixal3d` use the new provider.
+- A picture given to `prop-3d` has its background removed by BiRefNet first, when installed.
+  A picture that is already cut out is kept as it is.
+
 ## Unreleased: full test pass of the Studio, 2026-12-25
 
 ### Fixed

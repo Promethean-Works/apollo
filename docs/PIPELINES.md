@@ -73,14 +73,14 @@ source ──► inspect-raw ──► process ──► validate ─┐
 
 | Stage | Capability | Default provider | Notes |
 |---|---|---|---|
-| `source` | `mesh.generate.procedural` / `mesh.generate.from-image` / `source.import` | `blender-procedural` / `assetfurnace-pixal3d` / `file-import` | chosen with `--source`; `approval="after"` |
+| `source` | `mesh.generate.procedural` / `mesh.generate.from-image` / `source.import` | `blender-procedural` / `pixal3d` / `file-import` | chosen with `--source`; `approval="after"`. A picture is cut out first (`cutout`, BiRefNet) when BiRefNet is installed; otherwise the engine removes the background |
 | `inspect-raw` | `mesh.inspect` | `gltf-inspect` | records the raw state for comparison |
 | `process` | `mesh.process` | `blender-process` | apply transforms, join, merge by distance, consistent normals, remove loose geometry, decimate to budget, UVs if missing, scale to target height, origin at bottom centre |
 | `validate` | (engine-internal) | `prop-3d` profile | see `docs/ASSET_QUALITY.md`; error-severity failures fail the run; `approval="after"` |
 | `engine-check` | `engine.import-check.<engine>` | `<engine>-import` | headless import check for the chosen engine (Godot, Unreal or Unity). Optional if the engine is not installed (recorded as skipped, level stays `validated`) |
 | `package` | (engine-internal) | — | writes `exports/<engine>/vNNNN/`; `approval="before"` |
 
-Parameters: `name`, `target_height_m`, `max_triangles` (default 20,000), `engine` (`godot`, `unreal`, `unity` or `generic`),
+Parameters: `name`, `lods` (0 to 3), `texture_format` (`keep` or `webp`), `target_height_m`, `max_triangles` (default 20,000), `engine` (`godot`, `unreal`, `unity` or `generic`),
 `seed`, plus source-specific (`recipe`; `image`; `path`, `licence`).
 
 ### Package layout (Godot)
@@ -94,6 +94,20 @@ exports/godot/v0001/<slug>/
 ```
 
 Copying into a game repo is a separate, explicit action (`asset export --to <dir>`), never automatic.
+
+## 2b. Pipeline: `prop-sheet-3d`
+
+Several props from one picture: `reference → cutout → source → props → validate → package`
+(or `source.import` of a GLB that already holds them).
+
+- `props` (`mesh.split-props`, `blender-props`): separates loose parts, groups those whose front
+  views touch, numbers them in reading order, then runs each through `process_mesh.py` (upright,
+  box-shaped ones turned to face front,
+  triangle budget, origin at the base) and `lod.py`. `target_height_m` is the tallest prop's height.
+- `validate` applies the `prop-3d` profile to every prop; any failure fails the version.
+- One version holds all the props, so they keep the model's licence and AI disclosure.
+- Not there yet: engine import check, per-prop names, and a
+  studio view of any prop but the first.
 
 ## 3. Planned pipelines
 

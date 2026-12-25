@@ -1,7 +1,7 @@
 """Clean a static mesh for a game engine. Run by Blender: blender -b --factory-startup --python this -- '<json>'
 
 Args (JSON): input, output, report, max_triangles (int|null), target_height_m (float|null),
-merge_distance (float, default 1e-5 of the size), max_texture_px (int, baked textures), upright (bool), join (bool, default true), make_uvs (bool, default true).
+merge_distance (float, default 1e-5 of the size), max_texture_px (int, baked textures), upright (bool), square_up (bool), join (bool, default true), make_uvs (bool, default true).
 
 A heavy mesh with broken topology is rebuilt and re-textured instead of decimated (rebuild.py).
 
@@ -79,6 +79,10 @@ else:
         turned = upright.stand_up(objs)
         if turned:
             actions.append(f"stood upright: tilted {turned:.1f} degrees")
+    if a.get("square_up"):
+        yaw = upright.square_up(objs)
+        if yaw is not None:
+            actions.append(f"squared up: turned {yaw:+.1f} degrees to face front")
     budget = a.get("max_triangles")
     tris = common.triangles(objs)
     if budget and len(objs) == 1 and rebuild.needed(objs[0], tris, budget):
@@ -132,6 +136,6 @@ lo, hi = common.bounds(objs)
 after = {"triangles": common.triangles(objs), "objects": len(objs),
          "open_or_non_manifold_edges": common.non_manifold_edges(objs),
          "size_m": [round(v, 5) for v in (hi - lo)]}
-common.export_glb(a["output"])
+common.export_glb(a["output"], a.get("texture_format") or "keep")
 common.write_report(a["report"], {"blender": bpy.app.version_string, "skinned": skinned,
                                   "before": before, "after": after, "actions": actions})

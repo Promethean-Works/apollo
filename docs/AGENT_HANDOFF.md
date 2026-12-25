@@ -3,6 +3,16 @@
 Last updated: 2026-12-25 (Claude Code). Sections below the next one describe the app before the move and
 use old paths (`backend/`, `app/`, `lib/server/`).
 
+## 2026-12-25 (latest): feature parity, phases 1 and 2 (branch `feat/feature-parity`, not committed)
+
+- Plan and status: `docs/FEATURE_PARITY.md`. Worktree: `../worktrees/apollo-feature-parity`.
+- Engine for this Mac: `~/apollo/engines/pixal3d.cpp` (built by `tools.core.pixal3d_setup`; the
+  weights are hard links to AssetFurnace's, so deleting `~/assetfurnace` keeps them).
+- Verified on macOS arm64: pipeline and server tests, ruff, a real Pixal3D run.
+- Not verified: web checks (no web code changed), setup from a fresh download, Windows, Linux.
+- Next: retopology and LOD normal maps, then phase 3 (`lib/ai_defaults.autorig_py` already points
+  at blender-kiln's SkinTokens rigger). Hunyuan3D opt-in comes in phase 5.
+
 ## 2026-12-25 (later): browser test pass and fixes (not committed)
 
 - Drove the built app with headless Playwright against a scratch `HOME` and data folder; fixes are

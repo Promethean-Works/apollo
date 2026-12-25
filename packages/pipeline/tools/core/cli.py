@@ -12,7 +12,7 @@ import shutil
 import sys
 from pathlib import Path
 
-from tools.core import roblox
+from tools.core import optin, roblox
 
 
 def add_parsers(subparsers) -> None:
@@ -35,6 +35,14 @@ def add_parsers(subparsers) -> None:
     csub = comp.add_subparsers(dest="component_cmd", required=True)
     cl = csub.add_parser("list", help="What is installed, what it costs, and how to get the rest")
     cl.add_argument("--json", action="store_true")
+    agree = csub.add_parser("accept", help="Agree to the licence of a model that is off by default")
+    agree.add_argument("id", choices=list(optin.OPT_INS))
+    agree.add_argument("--country", required=True, help="Two-letter code of the country you are in")
+    agree.add_argument("--yes", action="store_true", help="You have read and agree to the terms")
+    agree.add_argument("--json", action="store_true")
+    revoke = csub.add_parser("revoke", help="Turn such a model off again")
+    revoke.add_argument("id", choices=list(optin.OPT_INS))
+    revoke.add_argument("--json", action="store_true")
     for verb, what in (("install", "Download and set up one component"), ("remove", "Delete a model Apollo downloaded")):
         action = csub.add_parser(verb, help=what)
         action.add_argument("id")
@@ -183,6 +191,24 @@ def _component(args: argparse.Namespace) -> int:
     if args.component_cmd == "list":
         rows = [asdict(c) for c in components.catalog()]
         _print(rows, args.json, "\n".join(f"{r['id']:<20} {'installed' if r['installed'] else 'missing'}" for r in rows))
+        return 0
+    if args.component_cmd == "revoke":
+        optin.revoke(args.id)
+        _print({"ok": True, "component": asdict(components.get(args.id))}, args.json, f"{args.id}: off")
+        return 0
+    if args.component_cmd == "accept":
+        terms = optin.OPT_INS[args.id]
+        if not args.yes:
+            print(f"{terms.terms}\n  licence: {terms.licence_url}")
+            if not sys.stdin.isatty() or input(f"Are you in {args.country.upper()}, and do you agree? [y/N] ").strip().lower() != "y":
+                print("not done; pass --yes once you agree")
+                return 1
+        try:
+            optin.accept(args.id, args.country)
+        except ValueError as e:
+            _print({"ok": False, "error": str(e)}, args.json, f"✗ {e}")
+            return 1
+        _print({"ok": True, "component": asdict(components.get(args.id))}, args.json, f"{args.id}: agreed; it can be installed")
         return 0
     c = components.get(args.id)
     if not args.yes:

@@ -16,7 +16,8 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from tools.core import locate
+from tools.core import hunyuan_setup as hunyuan
+from tools.core import locate, optin
 from tools.core import pixal3d_setup as pixal
 from tools.core.storage import FileLock
 from tools.lib.ai_defaults import autorig_py, hf_hub_cache, mlx_venv_python
@@ -56,6 +57,8 @@ class Component:
     installable: bool = False
     removable: bool = False
     hint: str = ""                     # what to do by hand when Apollo cannot
+    terms: str = ""                    # to agree to before it can be installed or used
+    agreed: str = ""                   # the country declared when agreeing
 
 
 def _used(folder: Path) -> float | None:
@@ -130,6 +133,18 @@ def _skintokens() -> Component:
                      "Install the blender-kiln plugin first.")
 
 
+def _hunyuan() -> Component:
+    agreed = optin.accepted("hunyuan3d")
+    left = hunyuan.missing()
+    folder = hunyuan.engine_dir()
+    return Component("hunyuan3d", "Hunyuan3D 2.0", "model", "another image-to-3D model, not for the EU, UK or South Korea",
+                     "Tencent Hunyuan Community License", optin.HUNYUAN3D.licence_url, hunyuan.DOWNLOAD_GB,
+                     not left and bool(agreed), str(folder), _used(folder), ["python-packages"],
+                     ", ".join(left), installable=bool(agreed) and bool(left), removable=folder.is_dir(),
+                     hint="" if agreed else "Off. Agree to the licence before installing.",
+                     terms=optin.HUNYUAN3D.terms, agreed=agreed["country"] if agreed else "")
+
+
 def missing_python() -> list[str] | None:
     """Packages the AI environment lacks, or None when there is no such environment."""
     code = f"import importlib.util as u; print(','.join(m for m in {list(PYTHON)!r} if not u.find_spec(m)))"
@@ -161,7 +176,7 @@ def _tools() -> list[Component]:
 
 
 def catalog() -> list[Component]:
-    return [*_engine_models(), *_hub_models(), _skintokens(), _python(), *_tools()]
+    return [*_engine_models(), _hunyuan(), *_hub_models(), _skintokens(), _python(), *_tools()]
 
 
 def get(component_id: str) -> Component:
@@ -176,6 +191,8 @@ def _command(c: Component) -> list[str]:
     if c.id in ("pixal3d", "pixal3d-multiview", "trellis2"):
         flags = {"pixal3d-multiview": ["--multiview"], "trellis2": ["--trellis"]}.get(c.id, [])
         return [sys.executable, "-u", "-m", "tools.core.pixal3d_setup", "--yes", *flags]
+    if c.id == "hunyuan3d":
+        return [sys.executable, "-u", "-m", "tools.core.hunyuan_setup", "--yes"]
     if c.id in ("flux2-klein", "birefnet"):
         repo, revision, patterns = FLUX if c.id == "flux2-klein" else BIREFNET
         code = ("import sys; from huggingface_hub import snapshot_download; "
@@ -220,7 +237,10 @@ def remove(component_id: str) -> Component:
     if not c.removable:
         raise RuntimeError(f"Apollo does not remove {c.name}: {c.hint or 'it was not installed by Apollo'}")
     folder = Path(c.location).resolve()
-    if folder.parent != (pixal.engine_dir() / "models").resolve():
+    if c.id == "hunyuan3d":
+        if folder != hunyuan.engine_dir().resolve() or not (folder / "source" / ".git").is_dir():
+            raise RuntimeError(f"{folder} is not a Hunyuan3D folder Apollo made: not removed")
+    elif folder.parent != (pixal.engine_dir() / "models").resolve():
         raise RuntimeError(f"{folder} is outside Apollo's model folder: not removed")
     shutil.rmtree(folder)
     return get(component_id)

@@ -25,6 +25,7 @@ Apollo records all three per component (`LicenceRecord`, ADR 0004) and combines 
 | Component | Reason | Evidence |
 |---|---|---|
 | Hunyuan3D 2.0 / 2.1 / 2mini / 2mv | Tencent Hunyuan Community License excludes EU, UK, South Korea | VERIFIED (licence text) |
+| Hunyuan3D 2.0, opt-in exception | Offered only to people who declare a country outside those territories (owner, 2026-12-25); 2.0 LICENSE re-read the same day | VERIFIED (2.0 text) |
 | Hunyuan3D Omni / Part; MLX ports of Hunyuan | same licence family / same weights | UNVERIFIED (Omni/Part text not read) |
 | HY-Motion, HunyuanVideo-Foley | territory exclusion | VERIFIED (Foley), see detail |
 | BRIA RMBG-2.0 (and rembg's default `bria-rmbg`) | CC BY-NC 4.0 | VERIFIED |

@@ -194,6 +194,18 @@ wrong in AssetFurnace's tests. The checks (20,000 triangles per mesh, 4,000 for 
 textures, 4 bones per vertex) report and change nothing; lower `max_triangles` and run a new version
 to get under. Needs numpy and Pillow in the AI venv. An existing folder is never replaced.
 
+## 2j. Hunyuan3D (opt-in)
+
+`provider.source=hunyuan3d` in `prop-3d` and `character-3d`. Tencent's licence does not apply in the
+EU, the UK or South Korea, so it is off until the person at the machine agrees:
+`python -m tools component accept hunyuan3d --country <code>` (or "Read terms" under Models and
+dependencies), then `component install hunyuan3d` (about 14 GB, Apple Silicon, needs `uv`).
+`component revoke hunyuan3d` turns it off. The country is what the person declares; Apollo cannot
+check it. Output is classified `territory-restricted`, so disclosure reports flag it: it must not
+ship where the licence does not apply. A cut-out stage (BiRefNet) comes first; no Pixel Match, back
+views or skins. Never run by Apollo, so speed, memory, quality and which way the model faces are
+unknown.
+
 ## 3. Planned pipelines
 
 | Pipeline | Stages (summary) | Status |

@@ -568,7 +568,8 @@ def _prop3d_stages(p: dict) -> list[Stage]:
         stages += brushed
         src_inputs = {"image": front_picture}
         # Cut the subject out here when BiRefNet is set up; otherwise the 3D provider does it.
-        if BirefNet().detect().installed:
+        # Hunyuan3D cannot, so for it the stage is always planned and a missing BiRefNet stops the plan.
+        if BirefNet().detect().installed or p.get("provider.source") == "hunyuan3d":
             stages.append(Stage("cutout", capability="image.remove-background", provider="birefnet",
                                 title="Remove the background", inputs={"image": front_picture}))
             src_inputs = {"image": "cutout:image"}
@@ -666,8 +667,8 @@ PROP_3D = Pipeline(
                   ["unknown", "not-applicable", "commercial-clear", "conditional", "non-commercial"],
                   show_when={"source": ["image"]}),
         ParamSpec("provider.source", "Image-to-3D provider", "choice", "pixal3d",
-                  ["pixal3d", "trellis-cpp", "meshy"],
-                  help="Pixal3D and trellis-cpp (TRELLIS.2) run on this machine; Meshy is a remote paid service that uploads your image",
+                  ["pixal3d", "trellis-cpp", "hunyuan3d", "meshy"],
+                  help="Pixal3D and trellis-cpp (TRELLIS.2) run on this machine; hunyuan3d is off until you agree to its licence (not for the EU, UK or South Korea); Meshy is a remote paid service that uploads your image",
                   show_when={"source": ["image"]}),
         ParamSpec("path", "GLB file", "file", None, show_when={"source": ["import"]}),
         ParamSpec("licence", "File's licence", "choice", "unknown",

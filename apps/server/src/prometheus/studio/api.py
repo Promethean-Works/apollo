@@ -344,6 +344,34 @@ def install_component(
     return run
 
 
+class AgreeIn(BaseModel):
+    country: str = Field(min_length=2, max_length=2, pattern="^[A-Za-z]{2}$")
+
+
+@router.post("/components/{component_id}/accept")
+def accept_component(
+    component_id: str, body: AgreeIn, project: Active, me: AdminUser, db: DbSession
+) -> dict:
+    """Record that this user agreed to a model's licence from the country they declare."""
+    assets.check(assets.PIPELINE, component_id, "component id")
+    done = run_json(
+        project, "component", "accept", component_id, f"--country={body.country}", "--yes"
+    )
+    _providers.clear()
+    where = f"{component_id} from {body.country.upper()}"
+    audit.record(db, me.user.username, "studio.component.accept", where)
+    return done["component"]
+
+
+@router.post("/components/{component_id}/revoke")
+def revoke_component(component_id: str, project: Active, me: AdminUser, db: DbSession) -> dict:
+    assets.check(assets.PIPELINE, component_id, "component id")
+    done = run_json(project, "component", "revoke", component_id)
+    _providers.clear()
+    audit.record(db, me.user.username, "studio.component.revoke", component_id)
+    return done["component"]
+
+
 @router.post("/components/{component_id}/remove")
 def remove_component(component_id: str, project: Active, me: AdminUser, db: DbSession) -> dict:
     assets.check(assets.PIPELINE, component_id, "component id")

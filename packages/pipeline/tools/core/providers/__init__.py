@@ -148,10 +148,17 @@ class Provider(abc.ABC):
 
 def assess(provider: Provider, hw: Hardware, status: ProviderStatus) -> Assessment:
     """Can this provider run here? Conservative: memory below the minimum is a no."""
+    from tools.core import optin
     from tools.core.licensing import BLOCKING
 
     req = provider.requirements
-    blocked = [lic for lic in provider.licences if lic.classification in BLOCKING]
+    blocking = BLOCKING
+    wanted = getattr(provider, "opt_in", None)
+    if wanted:
+        if not optin.accepted(wanted):
+            return Assessment(UNSUPPORTED, ["off until you agree to its licence (Models and dependencies)"])
+        blocking = BLOCKING - {"territory-restricted"}     # agreed to; non-commercial never is
+    blocked = [lic for lic in provider.licences if lic.classification in blocking]
     if blocked:
         return Assessment(UNSUPPORTED, [f"{lic.component}: {lic.classification}" for lic in blocked])
     if provider.remote:
@@ -211,6 +218,7 @@ class Registry:
 
 def default_registry() -> Registry:
     """Every built-in provider. Third-party providers: see docs/PLUGIN_SDK.md."""
+    from tools.core.providers.hunyuan import Hunyuan3D
     from tools.core.providers.pixal3d import Pixal3D
     from tools.core.providers.blender import (BlenderLods, BlenderProcessor, BlenderProps, BlenderProcedural,
                                               BlenderRepaint, BlenderThumbnail)
@@ -236,7 +244,7 @@ def default_registry() -> Registry:
     from tools.core.plugins import load_plugins
 
     reg = Registry()
-    providers = [FileImport(), BlenderProcedural(), Pixal3D(), BlenderThumbnail(), BlenderProcessor(),
+    providers = [FileImport(), BlenderProcedural(), Pixal3D(), Hunyuan3D(), BlenderThumbnail(), BlenderProcessor(),
                  GltfInspector(), GodotImport(), Kiln3D(), Pagan(), Segan(), MfluxFlux2(), BirefNet(),
                  BlenderRigify(), Trellis(), TwoD(), AceStep(), FfmpegAudio(),
                  UnrealImport(), UnityImport(), ComfyUI(), BlenderLods(), BlenderProps(), SkinTokensRig(), KilnMotions(), PixelMatch(), BackView(), SpotFix(), BlenderRepaint(), Meshy()]

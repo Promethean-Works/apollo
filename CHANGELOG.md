@@ -7,6 +7,10 @@
   what is installed, what each download costs, its source and licence; install after you agree, with
   pinned revisions and a free-space check; remove the model sets Apollo itself downloaded. Programs
   on the system (Blender, Godot, FFmpeg, Git, CMake) are only reported.
+- Hunyuan3D 2.0 as another image-to-3D model (`provider.source=hunyuan3d`, Apple Silicon), off by
+  default: its licence excludes the EU, the UK and South Korea. It turns on only after you agree and
+  name your country (Models and dependencies, or `component accept`); output is marked
+  territory-restricted. **It has never been run by Apollo**: the model was not downloaded.
 - Roblox export (the asset page's Export tab, and `asset roblox <id> --to <folder>`): a copy of a
   packaged version sized in studs, with PNG maps, a check against Roblox's limits, import steps and
   LICENSES.md. Too many triangles is reported, not fixed. Animations are left out. Not yet imported

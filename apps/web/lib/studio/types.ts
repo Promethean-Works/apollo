@@ -72,6 +72,8 @@ export type LicenceSummary = {
 }
 
 export type Component = {
+  terms: string
+  agreed: string
   id: string
   name: string
   kind: "model" | "tool" | "python"

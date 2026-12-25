@@ -6,11 +6,12 @@ import { DownloadIcon, RefreshCwIcon, Trash2Icon } from "lucide-react"
 
 import { Badge } from "@workspace/ui/components/badge"
 import { Button } from "@workspace/ui/components/button"
+import { Input } from "@workspace/ui/components/input"
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@workspace/ui/components/card"
 
 import { runHref, studio, useStudio } from "@/lib/studio/api"
 import type { Component, Run } from "@/lib/studio/types"
-import { Confirm, Muted, Problem } from "./common"
+import { Confirm, Muted, Problem, failed } from "./common"
 
 const GROUPS: { title: string; kinds: Component["kind"][] }[] = [
   { title: "Models", kinds: ["model"] },
@@ -24,6 +25,8 @@ export function Downloads() {
   const { data, error } = useStudio<Component[]>(`/components${refresh ? `?n=${refresh}` : ""}`)
   const [installing, setInstalling] = React.useState<Component | null>(null)
   const [removing, setRemoving] = React.useState<Component | null>(null)
+  const [agreeing, setAgreeing] = React.useState<Component | null>(null)
+  const [country, setCountry] = React.useState("")
   const name = (id: string) => data?.find((c) => c.id === id)?.name ?? id
   const waitsFor = (c: Component) => c.needs.filter((id) => !data?.find((n) => n.id === id)?.installed)
 
@@ -47,6 +50,9 @@ export function Downloads() {
                   </CardTitle>
                   <CardDescription>{c.purpose}</CardDescription>
                   <CardAction className="flex gap-2">
+                    {c.terms && !c.agreed ? (
+                      <Button size="sm" variant="outline" onClick={() => { setCountry(""); setAgreeing(c) }}>Read terms</Button>
+                    ) : null}
                     {!c.installed && c.installable ? (
                       <Button size="sm" variant="outline" disabled={waitsFor(c).length > 0} onClick={() => setInstalling(c)}>
                         <DownloadIcon data-icon="inline-start" /> Install
@@ -66,6 +72,19 @@ export function Downloads() {
                   {!c.installed && c.missing ? <span>Missing: {c.missing}</span> : null}
                   {!c.installed && waitsFor(c).length ? <span>Install {waitsFor(c).map(name).join(", ")} first.</span> : null}
                   {c.hint && (!c.installed || !c.removable) ? <span>{c.hint}</span> : null}
+                  {c.agreed ? (
+                    <span>
+                      You agreed to its terms from {c.agreed}.{" "}
+                      <button type="button" className="underline underline-offset-4" onClick={async () => {
+                        try {
+                          await studio(`/components/${c.id}/revoke`, { method: "POST" })
+                          setRefresh((n) => n + 1)
+                        } catch (e) {
+                          failed(e)
+                        }
+                      }}>Turn off</button>
+                    </span>
+                  ) : null}
                   {c.source ? <a href={c.source} target="_blank" rel="noreferrer" className="underline underline-offset-4">{c.source}</a> : null}
                   {c.location ? <span className="truncate font-mono" title={c.location}>{c.location}</span> : null}
                 </CardContent>
@@ -74,6 +93,23 @@ export function Downloads() {
           </div>
         </section>
       )) : null}
+      <Confirm
+        open={!!agreeing}
+        title={`Terms for ${agreeing?.name}`}
+        description={agreeing?.terms}
+        action="I am there and I agree"
+        onClose={() => setAgreeing(null)}
+        onConfirm={async () => {
+          await studio(`/components/${agreeing?.id}/accept`, { method: "POST", body: { country: country.trim() } })
+          setRefresh((n) => n + 1)
+        }}
+      >
+        <div className="grid gap-2 text-sm">
+          <a href={agreeing?.source} target="_blank" rel="noreferrer" className="underline underline-offset-4">Read the whole licence</a>
+          <label htmlFor="optin-country">Country you are in (two-letter code, such as US or BR)</label>
+          <Input id="optin-country" value={country} onChange={(e) => setCountry(e.target.value)} maxLength={2} className="w-24 uppercase" />
+        </div>
+      </Confirm>
       <Confirm
         open={!!installing}
         title={`Install ${installing?.name}?`}

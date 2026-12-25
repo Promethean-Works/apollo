@@ -15,9 +15,12 @@ use old paths (`backend/`, `app/`, `lib/server/`).
   Four views and spot fix added.
   Picture brush added.
   Skins done (PIPELINES §2h). Phase 5: TRELLIS.2, the model manager and Roblox export (PIPELINES §2i; checked in Blender, not imported into Roblox Studio, which is not on this Mac).
+  Hunyuan3D opt-in (PIPELINES §2j): no weights, port or environments were downloaded. This Mac's
+  timezone is Europe/Lisbon; do not run it here unless the owner says they are outside the territory
+  the licence excludes.
   Real skin run (two-view rigged character, macOS): mesh, weights and motions byte-identical, Godot
   check passed. Not tried: a skin of a prop, of a one-view model or of a spot-fixed version. Still open from phase 2: retopology and
-  LOD normal maps. Hunyuan3D opt-in comes in phase 5.
+  LOD normal maps.
 - `apollo_check.gd` logs `!is_inside_tree()` on every Godot check (older than this work).
 
 ## 2026-12-25 (later): browser test pass and fixes (not committed)

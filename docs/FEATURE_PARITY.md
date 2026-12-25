@@ -62,7 +62,8 @@ The table above is where Apollo started. Done since:
 - **Phase 4, started:** Pixel Match. Front + back, four views, spot fix, picture brush, skins.
 - **Phase 5, started:** TRELLIS.2 (one real run; colours darker than Pixal3D's) and the studio's model
   and dependency manager, Roblox export (checked in Blender; not yet imported into Roblox Studio).
-  Open: Hunyuan3D opt-in, Hero face, quadrupeds, Stable Fast 3D.
+  Hunyuan3D opt-in is written and tested with stand-ins, never run with the model.
+  Open: Hero face, quadrupeds, Stable Fast 3D.
 
 ## Licences that limit parity
 

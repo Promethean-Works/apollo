@@ -5,6 +5,18 @@ use old paths (`backend/`, `app/`, `lib/server/`).
 
 **Start here: `docs/PLAN_NEXT.md`** (what is next, the owner's rules, open decisions).
 
+## 2026-12-25 (latest): music and sound effects (branch `feat/audio`)
+
+- Worktree `../worktrees/apollo-audio`. `PIPELINES.md` §2n describes what was built.
+- Verified on macOS arm64 (16 GB): pipeline and server tests, ruff, web lint/typecheck/build, ACE-Step
+  generation from the existing `~/ACE-Step-1.5` checkout, the player and music form in Chrome.
+- Not run: the ACE-Step install from a fresh machine, song planning, lyrics, the `sfx` description
+  form in a browser, a package in Godot or Unity, Windows, Linux.
+- MOSS-SoundEffect (owner's choice) is installed on this Mac and ran once through `sfx`: 14 minutes for
+  one 5 s sound at 100 steps. Not tried: fewer steps, several variations, the install button in the app.
+- Next: MCP tools for audio (a full-control token already reaches the pipelines through the REST
+  routes; not tried).
+
 ## 2026-12-25: full control over MCP (branch `feat/mcp-full-control`)
 
 - Decision 0007; worktree `../worktrees/apollo-mcp-full-control`.
@@ -13,7 +25,7 @@ use old paths (`backend/`, `app/`, `lib/server/`).
 - Not verified: a real agent program as the client; the new checkbox in a browser.
 - Not done: the chat's external agents still get a read-only token.
 
-## 2026-12-25 (latest): feature parity, phases 1 to 4 (branch `feat/feature-parity`)
+## 2026-12-25: feature parity, phases 1 to 4 (merged as apollo#6)
 
 - Plan and status: `docs/FEATURE_PARITY.md`. Worktree: `../worktrees/apollo-feature-parity`.
 - Engine for this Mac: `~/apollo/engines/pixal3d.cpp` (built by `tools.core.pixal3d_setup`; the

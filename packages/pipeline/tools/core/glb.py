@@ -322,3 +322,21 @@ def _measure(doc: dict, binary: bytes, report: GlbReport) -> None:
     if world_lo[0] != math.inf:
         report.bounds_min = [round(v, 6) for v in world_lo]
         report.bounds_max = [round(v, 6) for v in world_hi]
+
+
+def rename_nodes(source, target, names: dict, kind: str = "nodes") -> int:
+    """Copy a GLB with its nodes (or `kind="animations"`) renamed by `names`. Returns how many changed."""
+    data = Path(source).read_bytes()
+    length = struct.unpack_from("<I", data, 12)[0]
+    doc = json.loads(data[20:20 + length])
+    changed = 0
+    for node in doc.get(kind, []):
+        new = names.get(node.get("name"))
+        if new:
+            node["name"], changed = new, changed + 1
+    body = json.dumps(doc, separators=(",", ":")).encode()
+    body += b" " * (-len(body) % 4)
+    rest = data[20 + length:]
+    header = struct.pack("<4sIII4s", b"glTF", 2, 20 + len(body) + len(rest), len(body), b"JSON")
+    Path(target).write_bytes(header + body + rest)
+    return changed

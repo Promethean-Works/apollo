@@ -9,7 +9,8 @@ import { cn } from "@workspace/ui/lib/utils"
 import "./studio.css"
 
 /**
- * A GLB you can turn and zoom, on plain three.js (no React renderer), with its first animation playing.
+ * A GLB you can turn and zoom, on plain three.js (no React renderer). Its first animation plays; a model
+ * with several gets a list to pick from.
  * Renders only while the pointer moves it or an animation plays, and frees the GPU context on unmount.
  */
 export function GlbView({
@@ -22,6 +23,8 @@ export function GlbView({
   const host = useRef<HTMLDivElement>(null)
   const [state, setState] = useState<"loading" | "ready" | "error">("loading")
   const [error, setError] = useState("")
+  const [clips, setClips] = useState<string[]>([])
+  const play = useRef<(index: number) => void>(() => {})
 
   useEffect(() => {
     const el = host.current
@@ -94,8 +97,14 @@ export function GlbView({
         controls.target.copy(centre)
         if (gltf.animations.length) {
           mixer = new THREE.AnimationMixer(root)
-          mixer.clipAction(gltf.animations[0]!).play()
+          play.current = (index) => {
+            mixer?.stopAllAction()
+            const clip = gltf.animations[index]
+            if (clip) mixer?.clipAction(clip).play()
+          }
+          play.current(0)
         }
+        setClips(gltf.animations.map((a, i) => a.name || `Clip ${i + 1}`))
         setState("ready")
         loop()
       },
@@ -109,6 +118,7 @@ export function GlbView({
 
     return () => {
       disposed = true
+      play.current = () => {}
       cancelAnimationFrame(frame)
       observer.disconnect()
       controls.dispose()
@@ -139,6 +149,20 @@ export function GlbView({
       ref={host}
       className={cn("checker relative overflow-hidden rounded-lg", className)}
     >
+      {clips.length > 1 && (
+        <select
+          key={src}
+          aria-label="Animation"
+          onChange={(e) => play.current(Number(e.target.value))}
+          className="absolute bottom-2 left-2 z-10 rounded-md border bg-background px-2 py-1 text-xs"
+        >
+          {clips.map((name, i) => (
+            <option key={i} value={i}>
+              {name}
+            </option>
+          ))}
+        </select>
+      )}
       {state === "loading" && (
         <div className="absolute inset-0 animate-pulse bg-muted/40" />
       )}

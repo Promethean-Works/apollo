@@ -1,0 +1,65 @@
+"""character-3d choices and the Unity bone names, without the rigger or any weights."""
+
+from __future__ import annotations
+
+import json
+import struct
+import tempfile
+import unittest
+from pathlib import Path
+
+from tools.core import glb, pipelines
+
+
+class CharacterPipelineTest(unittest.TestCase):
+    def build(self, **params):
+        return {s.id: s for s in pipelines.get("character-3d").build({"name": "x", "path": "a.glb", **params})}
+
+    def test_rigify_stays_the_default(self):
+        stages = self.build()
+        self.assertEqual(stages["rig"].provider, "blender-rigify")
+        self.assertNotIn("animate", stages)
+        self.assertEqual(stages["validate"].inputs["mesh"], "rig:mesh")
+
+    def test_motions_and_unity_names_follow_the_rig(self):
+        stages = self.build(**{"provider.rig": "skintokens"}, motions=" idle, walk ,", bone_names="unity")
+        self.assertEqual(stages["animate"].params["motions"], "idle,walk")
+        self.assertEqual(stages["bone-names"].inputs["mesh"], "animate:mesh")
+        self.assertEqual(stages["package"].params["main"], "bone-names:mesh")
+
+    def test_a_generated_character_is_not_tipped_to_fit_a_box(self):
+        def upright(**params):
+            stages = self.build(source="image", image="a.png", **params)
+            return stages["process"].params["upright"]
+        self.assertEqual((upright(), upright(upright="yes")), (False, True))
+
+    def test_motions_need_the_learned_rig(self):
+        for params in ({"motions": "walk"}, {"bone_names": "unity"}):
+            with self.assertRaises(ValueError):
+                self.build(**params)
+
+    def test_unity_names_stay_unique_on_the_rig_chain(self):
+        rig = ["Hips", "Spine", "Spine1", "Spine2", "Neck", "Head", "LeftShoulder", "LeftArm", "LeftForeArm",
+               "LeftHand", "LeftUpLeg", "LeftLeg", "LeftFoot", "LeftToeBase"]
+        names = [pipelines._UNITY_NAMES.get(n, n) for n in rig]
+        self.assertEqual(len(set(names)), len(names))
+        self.assertEqual(names[1:4], ["Spine", "Chest", "UpperChest"])
+
+    def test_renaming_bones_changes_names_only(self):
+        body = json.dumps({"nodes": [{"name": "LeftUpLeg"}, {"name": "Head"}],
+                           "animations": [{"channels": [{"target": {"node": 0}}]}]}).encode()
+        body += b" " * (-len(body) % 4)
+        data = struct.pack("<4sIII4s", b"glTF", 2, 20 + len(body), len(body), b"JSON") + body
+        with tempfile.TemporaryDirectory() as tmp:
+            source, target = Path(tmp) / "a.glb", Path(tmp) / "b.glb"
+            source.write_bytes(data)
+            self.assertEqual(glb.rename_nodes(source, target, pipelines._UNITY_NAMES), 1)
+            out = target.read_bytes()
+            doc = json.loads(out[20:20 + struct.unpack_from("<I", out, 12)[0]])
+            self.assertEqual([n["name"] for n in doc["nodes"]], ["LeftUpperLeg", "Head"])
+            self.assertEqual(doc["animations"][0]["channels"][0]["target"]["node"], 0)
+            self.assertEqual(glb.rename_nodes(target, target, {None: "x"}, kind="animations"), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

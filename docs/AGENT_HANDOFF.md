@@ -10,8 +10,9 @@ use old paths (`backend/`, `app/`, `lib/server/`).
   weights are hard links to AssetFurnace's, so deleting `~/assetfurnace` keeps them).
 - Verified on macOS arm64: pipeline and server tests, ruff, a real Pixal3D run.
 - Not verified: web checks (no web code changed), setup from a fresh download, Windows, Linux.
-- Next: retopology and LOD normal maps, then phase 3 (`lib/ai_defaults.autorig_py` already points
-  at blender-kiln's SkinTokens rigger). Hunyuan3D opt-in comes in phase 5.
+- Phase 3 done: see `docs/FEATURE_PARITY.md`. Next: phase 4. Still open from phase 2: retopology and
+  LOD normal maps. Hunyuan3D opt-in comes in phase 5.
+- `apollo_check.gd` logs `!is_inside_tree()` on every Godot check (older than this work).
 
 ## 2026-12-25 (later): browser test pass and fixes (not committed)
 

@@ -56,7 +56,10 @@ The table above is where Apollo started. Done since:
   texture byte counts). macOS arm64 only.
 - **Phase 2, partly:** levels of detail, prop sheets, WebP textures. Open: retopology and baked
   normal maps for LODs, mesh compression (gltfpack).
-- **Phases 3 to 5:** not started.
+- **Phase 3:** `character-3d` from a picture or a mesh, SkinTokens rig, preset motions, Unity bone
+  names, clip list in the viewer. One real character run to a Godot-checked package. Not ported:
+  fit-joint corrections, a Unity import of the renamed avatar.
+- **Phases 4 and 5:** not started.
 
 ## Licences that limit parity
 

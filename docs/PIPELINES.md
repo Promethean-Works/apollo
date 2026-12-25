@@ -109,6 +109,18 @@ Several props from one picture: `reference → cutout → source → props → v
 - Not there yet: engine import check, per-prop names, and a
   studio view of any prop but the first.
 
+## 2c. Pipeline: `character-3d`
+
+`source` (a GLB, or a picture through Pixal3D) → `inspect-raw` → `process` → `rig` → [`animate`] →
+[`bone-names`] → `validate` → `preview` → engine check → `package`.
+
+- `rig`: `blender-rigify` (default, scripted) or `skintokens` (learned; needs the blender-kiln
+  plugin, and a humanoid standing in an A or T pose).
+- `motions`: preset clips by name (`idle,walk,run,jump,wave,dance`, …), SkinTokens rig only. A
+  repeating move gives `<name>_loop` (in place) and `<name>_full`; Godot shows the loop as `<name>`.
+- `bone_names=unity`: Unity Humanoid names for the body. Finger bones keep their names.
+- `upright` is off unless asked for: fitting the tightest box tips a character with its arms out.
+
 ## 3. Planned pipelines
 
 | Pipeline | Stages (summary) | Status |

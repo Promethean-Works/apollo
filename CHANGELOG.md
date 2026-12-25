@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased: feature parity with AssetFurnace, phase 3
+
+### Added
+- `character-3d` can start from a picture, rig with SkinTokens (`provider.rig=skintokens`), play
+  preset motions (`motions`), and give bones Unity Humanoid names (`bone_names=unity`). The
+  rigger and clips come from the blender-kiln plugin.
+- The 3D viewer lists a model's animations.
+
 ## Unreleased: feature parity with AssetFurnace, phase 1
 
 ### Added

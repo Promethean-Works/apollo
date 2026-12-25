@@ -217,6 +217,7 @@ def default_registry() -> Registry:
     from tools.core.providers.godot import GodotImport
     from tools.core.providers.importer import FileImport
     from tools.core.providers.inspect import GltfInspector
+    from tools.core.providers.kiln_rig import KilnMotions, SkinTokensRig
     from tools.core.providers.meshy import Meshy
     from tools.core.providers.textart import Kiln3D, Pagan, Segan
     from tools.core.providers.trellis import TrellisCpp
@@ -234,7 +235,7 @@ def default_registry() -> Registry:
     providers = [FileImport(), BlenderProcedural(), Pixal3D(), BlenderThumbnail(), BlenderProcessor(),
                  GltfInspector(), GodotImport(), Kiln3D(), Pagan(), Segan(), MfluxFlux2(), BirefNet(),
                  BlenderRigify(), TrellisCpp(), TwoD(), AceStep(), FfmpegAudio(),
-                 UnrealImport(), UnityImport(), ComfyUI(), BlenderLods(), BlenderProps(), Meshy()]
+                 UnrealImport(), UnityImport(), ComfyUI(), BlenderLods(), BlenderProps(), SkinTokensRig(), KilnMotions(), Meshy()]
     for p in providers:
         reg.register(p)
     load_plugins(reg)

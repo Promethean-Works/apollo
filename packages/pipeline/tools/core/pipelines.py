@@ -7,7 +7,7 @@ import random
 import shutil
 from pathlib import Path
 
-from tools.core import engines, validation
+from tools.core import engines, glb, validation
 from tools.core.pipeline import (AWAITING_APPROVAL, ParamSpec, Pipeline, RunState, Stage, StageFailed)
 from tools.core.providers import StageContext, StageOutput
 from tools.core.providers.birefnet import BirefNet
@@ -92,6 +92,23 @@ def _validate_prop(state: RunState, ctx: StageContext) -> StageOutput:
     return StageOutput({"report": out}, kinds={"report": "report.json"}, metadata=data["counts"])
 
 
+# Unity's Humanoid avatar maps bones by name (HumanBodyBones).
+_UNITY_NAMES = {"Spine1": "Chest", "Spine2": "UpperChest"}   # "Spine" is already Unity's name
+for _side in ("Left", "Right"):
+    _UNITY_NAMES.update({f"{_side}UpLeg": f"{_side}UpperLeg", f"{_side}Leg": f"{_side}LowerLeg",
+                         f"{_side}ToeBase": f"{_side}Toes", f"{_side}Arm": f"{_side}UpperArm",
+                         f"{_side}ForeArm": f"{_side}LowerArm"})
+
+
+def _unity_bone_names(state: RunState, ctx: StageContext) -> StageOutput:
+    """Rename the joints only: animations and weights point at them by index."""
+    out = ctx.work_dir / "character.glb"
+    renamed = glb.rename_nodes(ctx.inputs["mesh"], out, _UNITY_NAMES)
+    if not renamed:
+        raise StageFailed("no bone had a name to change: is this the SkinTokens rig?")
+    return StageOutput({"mesh": out}, kinds={"mesh": "mesh.glb"}, metadata={"renamed": renamed})
+
+
 def _validate_character(state: RunState, ctx: StageContext) -> StageOutput:
     processing = None
     rep = ctx.inputs.get("processing")
@@ -119,7 +136,6 @@ def _engine_report_path(ctx: StageContext) -> Path:
 
 def _godot_verdict(state: RunState, ctx: StageContext) -> StageOutput:
     raw = read_json(_engine_report_path(ctx))
-    from tools.core import glb
     height = (glb.read(ctx.inputs["mesh"]).size or [0, 0, 0])[1]
     report = validation.validate_godot_import(raw, height)
     out = ctx.work_dir / "engine-validation.json"
@@ -391,33 +407,64 @@ PROP_3D_FROM_BRIEF = Pipeline(
     build=_prop3d_from_brief_stages, main_artifact="process:mesh")
 
 def _character_3d_stages(p: dict) -> list[Stage]:
-    """character-3d: import a mesh, process it skin-safe, rig with Blender Rigify, validate,
-    engine-check, package."""
+    """character-3d: import a mesh or make one from a picture, process it skin-safe, rig it,
+    play preset motions on it, validate, engine-check, package."""
     height = _number(p, "target_height_m", None)
     budget = _number(p, "max_triangles", 20000, whole=True)
-    stages: list[Stage] = [
-        Stage("source", capability="source.import", provider="file-import", title="Import the mesh",
-              params={"path": _required(p, "path", "a GLB file"), "licence": p.get("licence") or "unknown",
-                      "licence_note": p.get("licence_note") or ""}, marks="generated"),
+    texture = _number(p, "max_texture_px", 2048, whole=True)
+    rigger = p.get("provider.rig") or "blender-rigify"
+    motions = ",".join(m.strip() for m in str(p.get("motions") or "").split(",") if m.strip())
+    bone_names = p.get("bone_names") or "keep"
+    if bone_names not in ("keep", "unity"):
+        raise ValueError(f"bone_names must be keep or unity, not {bone_names!r}")
+    if (motions or bone_names == "unity") and rigger != "skintokens":
+        raise ValueError("motions and Unity bone names need the SkinTokens rig (provider.rig=skintokens)")
+    source = p.get("source") or "import"
+    if source == "image":
+        seed = p.get("seed")
+        if seed is None:
+            seed = random.randrange(2 ** 31)
+            p["seed"] = seed
+        stages = _prop3d_stages({**p, "source": "image"})
+        stages = stages[:next(i for i, s in enumerate(stages) if s.id == "source") + 1]
+        mesh = "source:mesh"
+    else:
+        stages = [Stage("source", capability="source.import", provider="file-import", title="Import the mesh",
+                        params={"path": _required(p, "path", "a GLB file"), "licence": p.get("licence") or "unknown",
+                                "licence_note": p.get("licence_note") or ""}, marks="generated")]
+        mesh = "source:source"
+    stages += [
         Stage("inspect-raw", capability="mesh.inspect", provider="gltf-inspect", title="Measure the raw mesh",
-              inputs={"mesh": "source:source"}, timeout_s=300),
+              inputs={"mesh": mesh}, timeout_s=300),
         Stage("process", capability="mesh.process", provider="blender-process", title="Clean up for a game engine",
-              inputs={"mesh": "source:source"}, marks="processed", timeout_s=1800,
+              inputs={"mesh": mesh}, marks="processed", timeout_s=1800,
               params={"max_triangles": budget, "target_height_m": height, "join": False, "make_uvs": True,
-                      "max_texture_px": _number(p, "max_texture_px", 2048, whole=True)}),
-        Stage("rig", capability="mesh.rig", provider="blender-rigify", title="Rig with Blender Rigify",
+                      "upright": _upright(p, False), "max_texture_px": texture,
+                      "texture_format": _texture_format(p)}),
+        Stage("rig", capability="mesh.rig", provider=rigger, title="Rig the character",
               inputs={"mesh": "process:mesh"}, marks="processed", timeout_s=1800,
               params={"target_height_m": height, "skin": True}),
+    ]
+    rigged = "rig:mesh"
+    if motions:
+        stages.append(Stage("animate", capability="mesh.animate", provider="kiln-motions", title="Play preset motions",
+                            inputs={"mesh": rigged}, params={"motions": motions}, marks="processed", timeout_s=1800))
+        rigged = "animate:mesh"
+    if bone_names == "unity":
+        stages.append(Stage("bone-names", builtin=_unity_bone_names, title="Unity Humanoid bone names",
+                            inputs={"mesh": rigged}, marks="processed"))
+        rigged = "bone-names:mesh"
+    stages += [
         Stage("validate", builtin=_validate_character, title="Validate (character-3d profile)", marks="validated",
-              inputs={"mesh": "rig:mesh", "processing": "rig:report"},
-              params={"max_triangles": budget, "target_height_m": height, "max_texture_px": _number(p, "max_texture_px", 2048, whole=True)},
+              inputs={"mesh": rigged, "processing": "rig:report"},
+              params={"max_triangles": budget, "target_height_m": height, "max_texture_px": texture},
               approval="after"),
         Stage("preview", capability="render.preview.png", provider="blender-thumbnail", title="Preview thumbnail",
-              inputs={"mesh": "rig:mesh"}, params={"size": 512}, timeout_s=600, optional=True),
+              inputs={"mesh": rigged}, params={"size": 512}, timeout_s=600, optional=True),
     ]
     engine = engines.get(p.get("engine") or "godot")
     stages += engines.engine_tail_stages(
-        engine, p, "rig:mesh",
+        engine, p, rigged,
         timeout_s=900 if engine.id in ("godot", "unreal", "unity") else None,
         engine_marks="engine-verified",
         approval_before_package=True,
@@ -430,7 +477,8 @@ CHARACTER_3D = Pipeline(
     description="A rigged character for a game engine: import a mesh, clean it up in Blender (skin-safe), "
                 "rig it with Blender Rigify, validate it, check it imports in Godot, and package it.",
     params=[
-        ParamSpec("path", "GLB file", "file", None, help="A character mesh (GLB/GLTF), one character"),
+        ParamSpec("path", "GLB file", "file", None, help="A character mesh (GLB/GLTF), one character",
+                  show_when={"source": ["import"]}),
         ParamSpec("licence", "File's licence", "choice", "unknown",
                   ["unknown", "not-applicable", "commercial-clear", "conditional", "non-commercial"],
                   help="what you know about the file's rights; 'commercial-clear' is recorded as your declaration"),
@@ -439,6 +487,21 @@ CHARACTER_3D = Pipeline(
         ParamSpec("target_height_m", "Height (m)", "number", 1.8, help="scaled to this; leave empty to keep"),
         ParamSpec("max_triangles", "Triangle budget", "number", 20000),
         ParamSpec("max_texture_px", "Max texture size (px)", "number", 2048),
+        ParamSpec("source", "Where the mesh comes from", "choice", "import", ["import", "image"],
+                  "image: a picture of the character standing in an A or T pose"),
+        ParamSpec("image", "Picture of the character", "file", None, show_when={"source": ["image"]}),
+        ParamSpec("image_licence", "Picture's licence", "choice", "unknown",
+                  ["unknown", "not-applicable", "commercial-clear", "conditional", "non-commercial"],
+                  show_when={"source": ["image"]}),
+        ParamSpec("upright", "Stand it upright", "choice", "auto", ["auto", "yes", "no"],
+                  help="auto: off. The straightening is made for props and tips a character with its arms out"),
+        ParamSpec("provider.rig", "Rig", "choice", "blender-rigify", ["blender-rigify", "skintokens"],
+                  help="skintokens: learned skeleton and weights, needed for motions"),
+        ParamSpec("motions", "Motions", "text", None,
+                  help="comma separated, e.g. idle,walk,run,jump,wave,dance", show_when={"provider.rig": ["skintokens"]}),
+        ParamSpec("bone_names", "Bone names", "choice", "keep", ["keep", "unity"],
+                  help="unity: names Unity's Humanoid avatar maps by itself", show_when={"provider.rig": ["skintokens"]}),
+        ParamSpec("texture_format", "Texture format", "choice", "keep", ["keep", "webp"]),
     ],
     build=_character_3d_stages, main_artifact="rig:mesh")
 

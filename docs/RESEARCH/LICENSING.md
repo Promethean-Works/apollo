@@ -48,7 +48,7 @@ Apollo records all three per component (`LicenceRecord`, ADR 0004) and combines 
 | FLUX 3 Image Klein | revenue cap (US$5M) |
 | Ideogram 4.6 dev, Krea 2 | revenue cap (US$1M); Krea 2 requires content filters |
 | DINOv3 (in TRELLIS.2, Pixal3D) | commercial use allowed worldwide; ship "Built with DINOv3" and the licence text |
-| NVIDIA Open Model License (Kimodo SOMA checkpoints) | read full text before use (gap) |
+| NVIDIA Open Model License (Kimodo SOMA checkpoints) | read 2026-12-25 as a page summary: commercial use allowed, NVIDIA claims no ownership of outputs, worldwide; keep its notice. Counsel should read the full text before release |
 | MiniMax-Music3 | may require naming it in the game UI |
 | Chatterbox | outputs carry a watermark; project retired Aug 2026 |
 | ElevenLabs Music self-serve | indie games only (< US$500k lifetime revenue) |

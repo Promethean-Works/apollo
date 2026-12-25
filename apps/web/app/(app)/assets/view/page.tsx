@@ -20,6 +20,7 @@ import { FileDialog, FileGrid, GlbView, type Shown } from "@/components/studio/f
 import { DecideButtons, DecideDialog, type Deciding } from "@/components/studio/gates"
 import { LicencePanel, StageTimeline, ValidationTable } from "@/components/studio/panels"
 import { RunView } from "@/components/studio/run-view"
+import { PictureBrush, canBrush } from "@/components/studio/picture-brush"
 import { SpotFix, canFix } from "@/components/studio/spot-fix"
 import { assetHref, studio, useStudio, versionUrl } from "@/lib/studio/api"
 import type { AssetDetail, Run, ValidationReport, VersionRecord } from "@/lib/studio/types"
@@ -176,6 +177,7 @@ function Asset({ id }: { id: string }) {
                   </CardHeader>
                   <CardContent className="grid gap-3">
                     {glb ? <GlbView src={versionUrl(id, version, glb.path)} className="aspect-square" /> : <div className="checker aspect-square rounded-lg" />}
+                    {canBrush(rec) && status !== "running" ? <PictureBrush key={`brush-${version}`} asset={id} record={rec} onStarted={setRun} /> : null}
                     {canFix(rec) && status !== "running" ? <SpotFix key={version} asset={id} record={rec} onStarted={setRun} /> : null}
                     {raw && glb && raw.path !== glb.path ? <Button variant="outline" size="sm" onClick={() => setOpened(file(raw.path))}>Show the raw source</Button> : null}
                   </CardContent>

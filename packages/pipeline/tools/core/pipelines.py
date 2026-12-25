@@ -283,6 +283,37 @@ def _package(state: RunState, ctx: StageContext) -> StageOutput:
 # --- prop-3d ---------------------------------------------------------------------------------------
 
 
+def _brushes(p: dict) -> list[dict]:
+    """The picture brush's work, in order: [{"on": "front"|"back", "mask": path, "text": what goes there}]."""
+    items = p.get("brushes") or []
+    try:
+        if isinstance(items, str):      # the command line hands over a list already, a form hands over text
+            items = json.loads(items.strip() or "[]")
+        brushes = [{k: str(item[k]).strip() for k in ("on", "mask", "text")} for item in items]
+    except (ValueError, TypeError, KeyError):
+        raise ValueError('brushes must be a list of {"on", "mask", "text"}') from None
+    if not all(b["on"] in ("front", "back") and b["mask"] and b["text"] for b in brushes):
+        raise ValueError('each brush needs on (front or back), a mask and the text for what goes there')
+    return brushes
+
+
+def _brush_stages(p: dict, seed: int, on: str, picture: str) -> tuple[list[Stage], str]:
+    """The brush strokes on one picture, and the artifact that is now that picture. The last one
+    waits for approval, so the picture is looked at before a model is made from it."""
+    stages: list[Stage] = []
+    mine = [b for b in _brushes(p) if b["on"] == on]
+    for n, brush in enumerate(mine, 1):
+        stages.append(Stage(f"mask-{on}-{n}", capability="source.import", provider="file-import",
+                            title=f"Brush stroke {n} ({on})",
+                            params={"path": brush["mask"], "licence": "not-applicable", "licence_note": "brush mask"}))
+        stages.append(Stage(f"brush-{on}-{n}", capability="image.brush", provider="flux2-back-view",
+                            title=f"Brush the {on} picture", params={"seed": seed, "instruction": brush["text"]},
+                            inputs={"image": picture, "mask": f"mask-{on}-{n}:source"}, marks="generated",
+                            timeout_s=1800, approval="after" if n == len(mine) else None))
+        picture = f"brush-{on}-{n}:image"
+    return stages, picture
+
+
 def _wants_back(p: dict) -> bool:
     """A back picture was given, or asked to be drawn."""
     choice = p.get("back_view") or "none"
@@ -303,8 +334,9 @@ def _back_stages(p: dict, seed: int, front: str) -> list[Stage]:
         first = Stage("back", capability="image.draw-back", provider="flux2-back-view", title="Draw the back",
                       params={"seed": seed}, inputs={"image": front}, marks="generated", timeout_s=1800)
         picture = "back:image"
-    return [first, Stage("back-cutout", capability="image.remove-background", provider="birefnet",
-                         title="Cut out the back", inputs={"image": picture})]
+    brushed, picture = _brush_stages(p, seed, "back", picture)
+    return [first, *brushed, Stage("back-cutout", capability="image.remove-background", provider="birefnet",
+                                   title="Cut out the back", inputs={"image": picture})]
 
 
 def _wants_sides(p: dict) -> bool:
@@ -433,17 +465,21 @@ def _prop3d_stages(p: dict) -> list[Stage]:
         stages.append(Stage("reference", capability="source.import", provider="file-import", title="Reference picture",
                             params={"path": _required(p, "image", "a picture"), "licence": p.get("image_licence") or "unknown",
                                     "licence_note": p.get("image_licence_note") or ""}))
-        src_inputs = {"image": "reference:source"}
+        brushed, front_picture = _brush_stages(p, seed, "front", "reference:source")
+        stages += brushed
+        src_inputs = {"image": front_picture}
         # Cut the subject out here when BiRefNet is set up; otherwise the 3D provider does it.
         if BirefNet().detect().installed:
             stages.append(Stage("cutout", capability="image.remove-background", provider="birefnet",
-                                title="Remove the background", inputs={"image": "reference:source"}))
+                                title="Remove the background", inputs={"image": front_picture}))
             src_inputs = {"image": "cutout:image"}
     elif source == "import":
         src_params = {"path": _required(p, "path", "a GLB file"), "licence": p.get("licence") or "unknown", "licence_note": p.get("licence_note") or ""}
     mesh_name = "source" if source == "import" else "mesh"
     src_provider = p.get("provider.source") or provider
     back = source == "image" and _wants_back(p)
+    if source == "image" and not back and any(b["on"] == "back" for b in _brushes(p)):
+        raise ValueError("there is no back picture to brush: set back_view=draw or give back_image")
     sides = source == "image" and _wants_sides(p)
     if back:
         if src_provider != "pixal3d":
@@ -555,6 +591,9 @@ PROP_3D = Pipeline(
                   help="e.g. v0001: reuse that version's mesh and repair the marked spots"),
         ParamSpec("spots", "Spots", "textarea", None,
                   help="mode,x,y,z,size; … with mode fill, smooth or repaint"),
+        ParamSpec("brushes", "Picture brush", "textarea", None,
+                  help='[{"on": "front" or "back", "mask": a PNG, white where painted, "text": what goes there}]',
+                  show_when={"source": ["image"]}),
     ],
     build=_prop3d_stages, main_artifact="process:mesh")
 
@@ -697,6 +736,9 @@ CHARACTER_3D = Pipeline(
                   help="e.g. v0001: reuse that version's mesh and repair the marked spots"),
         ParamSpec("spots", "Spots", "textarea", None,
                   help="mode,x,y,z,size; … with mode fill, smooth or repaint"),
+        ParamSpec("brushes", "Picture brush", "textarea", None,
+                  help='[{"on": "front" or "back", "mask": a PNG, white where painted, "text": what goes there}]',
+                  show_when={"source": ["image"]}),
     ],
     build=_character_3d_stages, main_artifact="rig:mesh")
 

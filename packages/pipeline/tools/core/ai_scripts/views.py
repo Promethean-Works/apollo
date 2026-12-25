@@ -2,6 +2,8 @@
 
     views.py rig <front.png> <back.png> <engine views folder> <paint folder> [<right.png> [<left.png>]]
     views.py grey <cutout.png> <out.png>
+    views.py brush-guide <picture> <stroke.png> <guide.png>
+    views.py brush-paste <picture> <stroke.png> <drawn.png> <out.png>
 
 `rig` puts each cut-out on a transparent square and writes the cameras: front and back half a turn
 apart, and with a right side also the sides (the left one is the right one mirrored unless given).
@@ -17,7 +19,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageChops, ImageFilter
 
 FOV = 0.3490658503988659          # the 20 degree camera the weights are designed around
 GAUGE_CAMERA = np.array([[1.0, 0.0, 0.0, 0.0], [0.0, 0.0, -1.0, -2.83564091],
@@ -82,7 +84,48 @@ def write_views(pictures: dict, folder: Path) -> None:
     (folder / "transforms.json").write_text(json.dumps(rig, indent=2) + "\n")
 
 
+# The picture brush, adapted from image-to-3dlab (viewer/image_api.py): the generator sees the
+# picture with the painted area flat grey (shown the old pixels, it draws them again), and only that
+# area, grown a little and feathered, is pasted back.
+BRUSH_GROW, BRUSH_FEATHER, BRUSH_GREY = 6, 3, 200
+
+
+def opaque(path: Path) -> Image.Image:
+    rgba = Image.open(path).convert("RGBA")
+    return Image.alpha_composite(Image.new("RGBA", rgba.size, (GREY, GREY, GREY, 255)), rgba).convert("RGB")
+
+
+def painted(stroke: Path, size: tuple) -> Image.Image:
+    """The stroke (white = redraw, any size) at `size`, grown by a few pixels."""
+    mask = Image.open(stroke).convert("L").resize(size).point(lambda v: 255 if v > 127 else 0)
+    if not mask.getbbox():
+        raise SystemExit("the mask has nothing painted on it")
+    return mask.filter(ImageFilter.MaxFilter(BRUSH_GROW * 2 + 1))
+
+
+def brush_guide(picture: Path, stroke: Path, out: Path) -> None:
+    base = opaque(picture)
+    # The generator draws sides that are multiples of 32, up to 1536.
+    scale = min(1.0, 1536 / max(base.size))
+    size = tuple(max(256, round(n * scale / 32) * 32) for n in base.size)
+    base = base.resize(size, Image.LANCZOS)
+    Image.composite(Image.new("RGB", size, (BRUSH_GREY,) * 3), base, painted(stroke, size)).save(out)
+
+
+def brush_paste(picture: Path, stroke: Path, drawn: Path, out: Path) -> None:
+    base = opaque(picture)
+    grown = painted(stroke, base.size)
+    feathered = ImageChops.lighter(grown, grown.filter(ImageFilter.GaussianBlur(BRUSH_FEATHER)))
+    Image.composite(Image.open(drawn).convert("RGB").resize(base.size, Image.LANCZOS), base, feathered).save(out)
+
+
 def main(argv: list[str]) -> int:
+    if argv[0] == "brush-guide":
+        brush_guide(*(Path(a) for a in argv[1:4]))
+        return 0
+    if argv[0] == "brush-paste":
+        brush_paste(*(Path(a) for a in argv[1:5]))
+        return 0
     if argv[0] == "grey":
         rgba = cut_out(Path(argv[1]))
         Image.alpha_composite(Image.new("RGBA", rgba.size, (GREY, GREY, GREY, 255)), rgba).convert("RGB").save(argv[2])

@@ -32,11 +32,24 @@ SIDE_PROMPT = ("The side view from a turnaround sheet of the same subject as in 
                "lighting, plain light grey background.")
 
 
+def brush_prompt(instruction: str) -> str:
+    """What goes in the painted area, set in the picture it belongs to."""
+    words = " ".join(str(instruction or "").split())[:500].strip().rstrip(".")
+    if not words:
+        raise ValueError("say what goes in the painted part")
+    # Told only what goes there, FLUX copied the grey patch; told to replace it, it drew (tested here).
+    return (f"Replace the flat grey patch with {words}. Keep the style, colours, materials and lighting of the "
+            "rest of the picture, and keep everything else unchanged.")
+
+
 class BackView(MfluxFlux2):
     id = "flux2-back-view"
     name = "FLUX.2 Klein views"
     capabilities = [Capability("image.draw-back", "Draw the back of a subject from its front picture",
                                inputs={"image": "image.png", "seed": "int"}, outputs={"image": "image.png"}),
+                    Capability("image.brush", "Redraw only the painted part of a picture",
+                               inputs={"image": "image.png", "mask": "image.png", "seed": "int"},
+                               outputs={"image": "image.png"}),
                     Capability("image.draw-side", "Draw the right side of a subject from its front picture",
                                inputs={"image": "image.png", "seed": "int"}, outputs={"image": "image.png"})]
 
@@ -49,6 +62,8 @@ class BackView(MfluxFlux2):
 
     def run(self, ctx: StageContext) -> StageOutput:
         seed = int(ctx.params.get("seed") or 3)
+        if ctx.capability == "image.brush":
+            return self._brush(ctx, seed)
         reference = ctx.work_dir / "reference.png"
         side = ctx.capability == "image.draw-side"
         out = ctx.work_dir / ("right.png" if side else "back.png")
@@ -63,3 +78,19 @@ class BackView(MfluxFlux2):
             raise RuntimeError("the view was not drawn; see the log")
         return StageOutput({"image": out}, kinds={"image": "image.png"}, model="FLUX.2-klein-4B", seed=seed,
                            metadata={"steps": 4})
+
+    def _brush(self, ctx: StageContext, seed: int) -> StageOutput:
+        prompt = brush_prompt(ctx.params.get("instruction"))
+        picture, mask = ctx.inputs["image"], ctx.inputs["mask"]
+        guide, drawn, out = (ctx.work_dir / n for n in ("guide.png", "drawn.png", "brushed.png"))
+        run = {"cwd": ctx.work_dir, "timeout_s": ctx.timeout_s, "cancelled": ctx.cancelled}
+        procs.run([mlx_venv_python(), SCRIPT, "brush-guide", picture, mask, guide], ctx.log, **run)
+        env = default_ai_env()
+        env["HF_HUB_OFFLINE"] = "1"
+        procs.run([mflux_bin(EDIT_BINARY), "--image-paths", guide, "--prompt", prompt, "--seed", str(seed),
+                   "--steps", "8", "--output", drawn], ctx.log, env=env, **run)
+        procs.run([mlx_venv_python(), SCRIPT, "brush-paste", picture, mask, drawn, out], ctx.log, **run)
+        if not out.exists():
+            raise RuntimeError("the brush drew nothing; see the log")
+        return StageOutput({"image": out}, kinds={"image": "image.png"}, model="FLUX.2-klein-4B", seed=seed,
+                           metadata={"instruction": ctx.params.get("instruction")})

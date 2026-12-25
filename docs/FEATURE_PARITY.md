@@ -59,7 +59,7 @@ The table above is where Apollo started. Done since:
 - **Phase 3:** `character-3d` from a picture or a mesh, SkinTokens rig, preset motions, Unity bone
   names, clip list in the viewer. One real character run to a Godot-checked package. Not ported:
   fit-joint corrections, a Unity import of the renamed avatar.
-- **Phase 4, started:** Pixel Match. Front + back, four views, spot fix. Open: picture brush, skins.
+- **Phase 4, started:** Pixel Match. Front + back, four views, spot fix. Picture brush. Open: skins.
 - **Phase 5:** not started.
 
 ## Licences that limit parity

@@ -13,7 +13,8 @@ use old paths (`backend/`, `app/`, `lib/server/`).
 - Phases 1-3 are committed (not pushed). Phase 4 started: Pixel Match. See `docs/FEATURE_PARITY.md`.
   Front + back added.
   Four views and spot fix added.
-  Next: picture brush, skins. Still open from phase 2: retopology and
+  Picture brush added.
+  Next: skins. Still open from phase 2: retopology and
   LOD normal maps. Hunyuan3D opt-in comes in phase 5.
 - `apollo_check.gd` logs `!is_inside_tree()` on every Godot check (older than this work).
 

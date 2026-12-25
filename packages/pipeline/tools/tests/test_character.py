@@ -85,6 +85,20 @@ class CharacterPipelineTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "a spot is"):
             pipelines.get("prop-3d").build({"name": "x", "fix_version": "v0001", "spots": "fill,0,1"})
 
+    def test_the_brush_changes_a_picture_before_anything_is_made_from_it(self):
+        brushes = json.dumps([{"on": "front", "mask": "m.png", "text": "a pouch"},
+                              {"on": "back", "mask": "n.png", "text": "plain leather"}])
+        base = {"name": "x", "source": "image", "image": "a.png", "back_view": "draw", "brushes": brushes}
+        stages = {s.id: s for s in pipelines.get("character-3d").build(dict(base))}
+        self.assertEqual(stages["brush-front-1"].approval, "after")
+        for later in ("cutout", "back"):
+            self.assertEqual(stages[later].inputs["image"], "brush-front-1:image" if later == "cutout" else "cutout:image")
+        self.assertEqual(stages["back-cutout"].inputs["image"], "brush-back-1:image")
+        as_list = pipelines.get("character-3d").build({**base, "brushes": json.loads(brushes)})
+        self.assertIn("brush-back-1", [s.id for s in as_list])
+        with self.assertRaisesRegex(ValueError, "no back picture"):
+            pipelines.get("prop-3d").build({**base, "back_view": "none"})
+
     def test_motions_need_the_learned_rig(self):
         for params in ({"motions": "walk"}, {"bone_names": "unity"}):
             with self.assertRaises(ValueError):

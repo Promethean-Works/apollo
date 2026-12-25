@@ -159,6 +159,15 @@ of the height.
 The earlier version is left untouched, and the disclosure still names what made the original mesh.
 In the studio, "Fix a spot" on a version lets you click the places.
 
+## 2g. Picture brush
+
+`brushes` (JSON list of `{"on": "front"|"back", "mask", "text"}`) redraws painted parts of a source
+picture before anything is made from it: `mask-<side>-n` → `brush-<side>-n` (`image.brush`, FLUX.2
+edit), applied in order, the last one of each picture waiting for approval. The generator sees the
+picture with the painted area flat grey, and only that area is pasted back. It takes several minutes
+per stroke on a 16 GB Mac, and may not draw what was asked: look before approving. In the studio,
+"Brush the picture" on a version.
+
 ## 3. Planned pipelines
 
 | Pipeline | Stages (summary) | Status |

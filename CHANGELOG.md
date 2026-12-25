@@ -12,6 +12,8 @@
   unless you give `left_image`. The sides shape the model and are not painted from.
 - Spot fix: on a prop or character version, mark places on the model ("Fix a spot") and repaint them
   from the picture, fill a hole or smooth bumps. The result is a new version (`fix_version`, `spots`).
+- Picture brush: paint over part of the front or back picture, say what belongs there, and only that
+  part is redrawn (`brushes`). The run waits for approval before it builds a model from it.
 - Processing records where it moved the mesh (`placement` in its report).
 
 ### Fixed

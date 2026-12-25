@@ -3,6 +3,40 @@
 Last updated: 2026-12-25 (Claude Code). Sections below the next one describe the app before the move and
 use old paths (`backend/`, `app/`, `lib/server/`).
 
+**Start here: `docs/PLAN_NEXT.md`** (what is next, the owner's rules, open decisions).
+
+## 2026-12-25 (latest): feature parity, phases 1 to 4 (branch `feat/feature-parity`)
+
+- Plan and status: `docs/FEATURE_PARITY.md`. Worktree: `../worktrees/apollo-feature-parity`.
+- Engine for this Mac: `~/apollo/engines/pixal3d.cpp` (built by `tools.core.pixal3d_setup`; the
+  weights are hard links to AssetFurnace's, so deleting `~/assetfurnace` keeps them).
+- Verified on macOS arm64: pipeline and server tests, ruff, a real Pixal3D run.
+- Not verified: web checks (no web code changed), setup from a fresh download, Windows, Linux.
+- Phases 1-3 are committed (not pushed). Phase 4 started: Pixel Match. See `docs/FEATURE_PARITY.md`.
+  Front + back added.
+  Four views and spot fix added.
+  Picture brush added.
+  Skins done (PIPELINES §2h). Phase 5: TRELLIS.2, the model manager and Roblox export (PIPELINES §2i; checked in Blender, not imported into Roblox Studio, which is not on this Mac).
+  Hunyuan3D opt-in (PIPELINES §2j): no weights, port or environments were downloaded. This Mac's
+  timezone is Europe/Lisbon; do not run it here unless the owner says they are outside the territory
+  the licence excludes.
+  Quadrupeds done (PIPELINES §2k): one real dog, Godot check passed. Not tried: a cat or other shape,
+  a front-on picture, a skin of an animal.
+  Real skin run (two-view rigged character, macOS): mesh, weights and motions byte-identical, Godot
+  check passed. Not tried: a skin of a prop, of a one-view model or of a spot-fixed version. Still open from phase 2: retopology and
+  LOD normal maps.
+  Hero face done (PIPELINES §2l): one real run passed validation; the collar join is ragged.
+  Neck cut by hand is done (`neck_cut`, `graft_version`); a skin-to-shirt jagged edge remains.
+  Models and dependencies installs system programs (brew/winget), the AI environment and
+  blender-kiln (`tools/core/system_packages.py`, `kiln_setup.py`). No package-manager install was
+  run (everything is already on this Mac); winget and Linux are untested.
+  2D sprites done (PIPELINES §2m): pixel grid recovery, XPixel redraw, SVG, parts for animation.
+  Owner's rule for parts: make the whole picture first and draw each part whole from it; never cut
+  parts out of it. Next there: parts for pixel art, then rig/walk cycles. Music/SFX,
+  textures and VFX have no pipeline yet. `Limbicnation/pixel-art-lora` was tried and not used (no
+  closer to a real grid than plain FLUX on three prompts); it is still in the Hugging Face cache.
+- `apollo_check.gd` logs `!is_inside_tree()` on every Godot check (older than this work).
+
 ## 2026-12-25 (later): browser test pass and fixes (not committed)
 
 - Drove the built app with headless Playwright against a scratch `HOME` and data folder; fixes are

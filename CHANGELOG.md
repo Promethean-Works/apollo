@@ -1,5 +1,97 @@
 # Changelog
 
+## Unreleased: feature parity with AssetFurnace, phase 5
+
+### Added
+- 2D images and sprites (`sprite-2d`): smooth or pixel art, from a description or a picture;
+  background removal, sheet splitting, atlas, SVG. Pixel art recovers the painted grid, or a model
+  (XPixel LoRA) redraws the picture on an exact one. Optional parts for animation: make the whole
+  picture, then each marked part is drawn again whole (hidden areas included), placed back on it and
+  adjustable by hand, exported with pivots. SAM 2.1 and XPixel install from Models and dependencies.
+- "Models and dependencies" (Providers page, and `python -m tools component list|install|remove`):
+  what is installed, what each download costs, its source and licence; install after you agree, with
+  pinned revisions and a free-space check; remove the model sets Apollo itself downloaded. Programs
+  on the system (Blender, Godot, FFmpeg, Git, CMake) are only reported.
+- Models and dependencies now installs Blender, Godot, FFmpeg, Git, CMake and uv (with Homebrew or
+  winget, showing the command first), creates the AI Python environment, and fetches blender-kiln at
+  a pinned commit. A package manager itself is never installed, and Linux without Homebrew gets the
+  command to run by hand.
+- Neck cut for hero faces: set the cut height as a percentage of the model's height (`neck_cut`, or
+  "Neck cut" on the asset page), and redo only the join from an earlier version (`graft_version`).
+- Hero face (`hero_face=yes` in `character-3d` from a picture): the head is cropped, upscaled with
+  Real-ESRGAN, built on its own and grafted onto the body. The weights and the two new packages
+  (`trimesh`, `rtree`) install from Models and dependencies. The collar join
+  can be ragged (seen on the one real run).
+- Four-legged characters: `character-3d` with `body=quadruped` rigs a standing animal with
+  SkinTokens and plays scripted idle and walk cycles (blender-kiln's). `facing` turns a model or
+  picture seen side-on to face forward.
+- Hunyuan3D 2.0 as another image-to-3D model (`provider.source=hunyuan3d`, Apple Silicon), off by
+  default: its licence excludes the EU, the UK and South Korea. It turns on only after you agree and
+  name your country (Models and dependencies, or `component accept`); output is marked
+  territory-restricted. **It has never been run by Apollo**: the model was not downloaded.
+- Roblox export (the asset page's Export tab, and `asset roblox <id> --to <folder>`): a copy of a
+  packaged version sized in studs, with PNG maps, a check against Roblox's limits, import steps and
+  LICENSES.md. Too many triangles is reported, not fixed. Animations are left out. Not yet imported
+  into Roblox Studio from Apollo.
+
+### Changed
+- `trellis-cpp` is now TRELLIS.2 run through the Pixal3D engine (`provider.source=trellis-cpp`; weights
+  with `python -m tools.core.pixal3d_setup --trellis`, 6.9 GB). The old provider asked a local server
+  for requests the engine's server does not accept. One real run on an M1 Pro 16 GB took 637 s; its
+  colours came out darker than the picture. No back views, Pixel Match or skins with TRELLIS.2.
+
+## Unreleased: feature parity with AssetFurnace, phase 4
+
+### Added
+- Pixel Match: a model made from a picture is painted with the picture's own pixels where the
+  picture can see it (`pixel_match`, on by default).
+- Front and back: `prop-3d` and `character-3d` can build from two pictures, with your own back view
+  (`back_image`) or one drawn by FLUX.2 Klein (`back_view=draw`). Needs
+  `python -m tools.core.pixal3d_setup --multiview`.
+- Four views: add a right side (`right_image`, or `side_view=draw`); the left side is its mirror
+  unless you give `left_image`. The sides shape the model and are not painted from.
+- Spot fix: on a prop or character version, mark places on the model ("Fix a spot") and repaint them
+  from the picture, fill a hole or smooth bumps. The result is a new version (`fix_version`, `spots`).
+- Picture brush: paint over part of the front or back picture, say what belongs there, and only that
+  part is redrawn (`brushes`). The run waits for approval before it builds a model from it.
+- Skins: new paint on a finished character or prop with the same shape ("New skin", `skin_version`,
+  `skin`). You approve each repainted picture; the new paint is baked onto the old UVs, so the mesh,
+  rig and motions are unchanged. Works on models made after this change from one or two pictures;
+  run `python -m tools.core.pixal3d_setup` again to rebuild the engine.
+- Processing records where it moved the mesh (`placement` in its report).
+
+### Fixed
+- A model built from several views now records which weights made it under a licence entry that
+  names the multi-view set.
+
+## Unreleased: feature parity with AssetFurnace, phase 3
+
+### Added
+- `character-3d` can start from a picture, rig with SkinTokens (`provider.rig=skintokens`), play
+  preset motions (`motions`), and give bones Unity Humanoid names (`bone_names=unity`). The
+  rigger and clips come from the blender-kiln plugin.
+- The 3D viewer lists a model's animations.
+
+## Unreleased: feature parity with AssetFurnace, phase 1
+
+### Added
+- Levels of detail: `prop-3d` can package up to three lighter copies (`lods` 1 to 3).
+- Prop sheets: `prop-sheet-3d` splits one mesh holding several props, stands each up, cleans,
+  validates and packages them, with two levels of detail each. No engine import check yet.
+- Textures can be re-encoded as WebP (`texture_format=webp`).
+
+### Fixed
+- BiRefNet was counted as generative AI in the Steam disclosure.
+- Processing a model whose mesh sits under a moved or turned parent node lost that transform,
+  leaving the model off centre or facing the wrong way.
+
+### Changed
+- Picture-to-3D runs Pixal3D directly (provider `pixal3d`); AssetFurnace is no longer needed.
+  Set the engine up with `python -m tools.core.pixal3d_setup`. Saved plans that name
+  `assetfurnace-pixal3d` use the new provider.
+- A picture given to `prop-3d` has its background removed by BiRefNet first, when installed.
+  A picture that is already cut out is kept as it is.
+
 ## Unreleased: full test pass of the Studio, 2026-12-25
 
 ### Fixed

@@ -11,6 +11,8 @@ Version 2.0 (the same text as Apollo's `LICENSE`):
 - `packages/pipeline/tools/core/blender_scripts/upright.py`: `square_up`.
 - `packages/pipeline/tools/core/ai_scripts/pixel_match/`: `photo_paint.py`, `view_align.py` and
   `side_paint.py` (imports changed).
+- `packages/pipeline/tools/core/ai_scripts/views.py` and `providers/back_view.py`: view framing,
+  cameras, grey backdrop and back-view wording.
 
 Its NOTICE file:
 

@@ -48,6 +48,22 @@ class CharacterPipelineTest(unittest.TestCase):
                                                   "pixel_match": "no"})
             self.assertNotIn("pixel-match", [s.id for s in off])
 
+    def test_a_back_picture_builds_from_two_views(self):
+        with mock.patch.object(PixelMatch, "detect", return_value=ProviderStatus(True)):
+            drawn = pipelines.get("character-3d").build(
+                {"name": "x", "source": "image", "image": "a.png", "back_view": "draw"})
+            given = pipelines.get("prop-3d").build(
+                {"name": "x", "source": "image", "image": "a.png", "back_image": "b.png"})
+        for stages, provider in ((drawn, "flux2-back-view"), (given, "file-import")):
+            by_id = {s.id: s for s in stages}
+            self.assertEqual(by_id["back"].provider, provider)
+            self.assertEqual(by_id["source"].capability, "mesh.generate.from-views")
+            self.assertEqual(by_id["source"].inputs["back"], "back-cutout:image")
+            self.assertEqual(by_id["pixel-match"].inputs["picture_back"], "source:picture_back")
+        with self.assertRaisesRegex(ValueError, "needs Pixal3D"):
+            pipelines.get("prop-3d").build({"name": "x", "source": "image", "image": "a.png",
+                                            "back_view": "draw", "provider.source": "meshy"})
+
     def test_motions_need_the_learned_rig(self):
         for params in ({"motions": "walk"}, {"bone_names": "unity"}):
             with self.assertRaises(ValueError):

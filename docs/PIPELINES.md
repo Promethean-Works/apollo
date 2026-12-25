@@ -130,6 +130,14 @@ when the model is made elsewhere or the AI venv lacks NumPy, Pillow, SciPy or Op
 lighting comes with its pixels, into the base colour. Sides the picture cannot see keep the
 generator's texture.
 
+## 2e. Front and back
+
+`prop-3d` and `character-3d` with a picture: `back_image` (your own view from behind) or
+`back_view=draw` adds `back → back-cutout`, and `source` builds from both
+(`mesh.generate.from-views`, Pixal3D multi-view weights: `pixal3d_setup --multiview`). Pixel Match
+then paints from both. A drawn back is a guess: check it, especially anything on one side only
+(a pouch, a strap), which it can mirror or leave out.
+
 ## 3. Planned pipelines
 
 | Pipeline | Stages (summary) | Status |

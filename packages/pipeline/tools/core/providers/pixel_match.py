@@ -7,6 +7,7 @@ image-to-3dlab (Apache-2.0); see THIRD_PARTY_NOTICES.md.
 
 from __future__ import annotations
 
+import json
 import shutil
 import subprocess
 from pathlib import Path
@@ -53,7 +54,11 @@ class PixelMatch(Provider):
         views = ctx.work_dir / "views"
         views.mkdir(parents=True, exist_ok=True)
         shutil.copy2(ctx.inputs["cameras"], views / "transforms.json")
-        shutil.copy2(ctx.inputs["picture"], views / "input.png")
+        # The pictures go back under the names the cameras give them: front first, then back.
+        frames = json.loads(Path(ctx.inputs["cameras"]).read_text(encoding="utf-8"))["frames"]
+        pictures = [ctx.inputs[name] for name in ("picture", "picture_back") if name in ctx.inputs]
+        for frame, picture in zip(frames, pictures, strict=True):
+            shutil.copy2(picture, views / Path(frame["file_path"]).name)
         out = ctx.work_dir / "painted.glb"
         procs.run([mlx_venv_python(), SCRIPT, ctx.inputs["mesh"], views, out], ctx.log, cwd=ctx.work_dir,
                   timeout_s=ctx.timeout_s, cancelled=ctx.cancelled)

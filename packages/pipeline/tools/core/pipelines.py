@@ -234,7 +234,31 @@ def _package(state: RunState, ctx: StageContext) -> StageOutput:
 # --- prop-3d ---------------------------------------------------------------------------------------
 
 
-def _pixel_match(p: dict, provider: str) -> list[Stage]:
+def _wants_back(p: dict) -> bool:
+    """A back picture was given, or asked to be drawn."""
+    choice = p.get("back_view") or "none"
+    if choice not in ("none", "draw"):
+        raise ValueError(f"back_view must be none or draw, not {choice!r}")
+    return choice == "draw" or bool(str(p.get("back_image") or "").strip())
+
+
+def _back_stages(p: dict, seed: int, front: str) -> list[Stage]:
+    """The back picture, cut out: the user's own, or one drawn from the front (`front` artifact)."""
+    given = str(p.get("back_image") or "").strip()
+    if given:
+        first = Stage("back", capability="source.import", provider="file-import", title="Back picture",
+                      params={"path": given, "licence": p.get("image_licence") or "unknown",
+                              "licence_note": p.get("image_licence_note") or ""})
+        picture = "back:source"
+    else:
+        first = Stage("back", capability="image.draw-back", provider="flux2-back-view", title="Draw the back",
+                      params={"seed": seed}, inputs={"image": front}, marks="generated", timeout_s=1800)
+        picture = "back:image"
+    return [first, Stage("back-cutout", capability="image.remove-background", provider="birefnet",
+                         title="Cut out the back", inputs={"image": picture})]
+
+
+def _pixel_match(p: dict, provider: str, back: bool = False) -> list[Stage]:
     """The picture's own pixels on the model, when it was made here and the venv can paint."""
     choice = p.get("pixel_match") or "yes"
     if choice not in ("yes", "no"):
@@ -243,7 +267,8 @@ def _pixel_match(p: dict, provider: str) -> list[Stage]:
         return []
     return [Stage("pixel-match", capability="mesh.paint-from-photo", provider="pixel-match",
                   title="Paint from the picture", timeout_s=1800, marks="generated",
-                  inputs={"mesh": "source:raw", "cameras": "source:cameras", "picture": "source:picture"})]
+                  inputs={"mesh": "source:raw", "cameras": "source:cameras", "picture": "source:picture",
+                          **({"picture_back": "source:picture_back"} if back else {})})]
 
 
 def _made_from_picture(p: dict) -> tuple[list[Stage], str]:
@@ -328,13 +353,20 @@ def _prop3d_stages(p: dict) -> list[Stage]:
         src_params = {"path": _required(p, "path", "a GLB file"), "licence": p.get("licence") or "unknown", "licence_note": p.get("licence_note") or ""}
     mesh_name = "source" if source == "import" else "mesh"
     src_provider = p.get("provider.source") or provider
+    back = source == "image" and _wants_back(p)
+    if back:
+        if src_provider != "pixal3d":
+            raise ValueError("a back picture needs Pixal3D (provider.source=pixal3d)")
+        cap = "mesh.generate.from-views"
+        stages += _back_stages(p, seed, src_inputs["image"])
+        src_inputs = {**src_inputs, "back": "back-cutout:image"}
     stages += [
         Stage("source", capability=cap, provider=src_provider, title="Make the mesh", params=src_params,
               inputs=src_inputs, marks="generated"),
     ]
     start = "source"
     if source == "image":
-        paint = _pixel_match(p, src_provider)
+        paint = _pixel_match(p, src_provider, back)
         stages += paint
         start = "pixel-match" if paint else start
     stages += _prop3d_tail_stages(p, mesh_name=mesh_name, start_from=start, generated=source == "image")
@@ -382,6 +414,12 @@ PROP_3D = Pipeline(
         ParamSpec("kiln_source", "KILN source (.kiln.yaml)", "textarea", None,
                   help="optional; its name: must match the asset name", show_when={"source": ["kiln"]}),
         ParamSpec("image", "Picture of the object", "file", None, help="PNG/JPEG, one object, plain background",
+                  show_when={"source": ["image"]}),
+        ParamSpec("back_view", "Back of the subject", "choice", "none", ["none", "draw"],
+                  help="draw: the back is drawn from the front picture and both shape the model",
+                  show_when={"source": ["image"]}),
+        ParamSpec("back_image", "Picture from behind", "file", None,
+                  help="your own back view: same pose, size and framing; used instead of drawing one",
                   show_when={"source": ["image"]}),
         ParamSpec("pixel_match", "Paint from the picture", "choice", "yes", ["yes", "no"],
                   help="copy the picture's own pixels onto the parts it can see", show_when={"source": ["image"]}),
@@ -517,6 +555,12 @@ CHARACTER_3D = Pipeline(
         ParamSpec("source", "Where the mesh comes from", "choice", "import", ["import", "image"],
                   "image: a picture of the character standing in an A or T pose"),
         ParamSpec("image", "Picture of the character", "file", None, show_when={"source": ["image"]}),
+        ParamSpec("back_view", "Back of the subject", "choice", "none", ["none", "draw"],
+                  help="draw: the back is drawn from the front picture and both shape the model",
+                  show_when={"source": ["image"]}),
+        ParamSpec("back_image", "Picture from behind", "file", None,
+                  help="your own back view: same pose, size and framing; used instead of drawing one",
+                  show_when={"source": ["image"]}),
         ParamSpec("pixel_match", "Paint from the picture", "choice", "yes", ["yes", "no"],
                   help="copy the picture's own pixels onto the parts it can see", show_when={"source": ["image"]}),
         ParamSpec("image_licence", "Picture's licence", "choice", "unknown",

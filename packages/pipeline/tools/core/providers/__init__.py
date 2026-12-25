@@ -224,6 +224,7 @@ def default_registry() -> Registry:
     from tools.core.providers.trellis import TrellisCpp
     from tools.core.providers.twod import TwoD
     from tools.core.providers.mflux import MfluxFlux2
+    from tools.core.providers.back_view import BackView
     from tools.core.providers.birefnet import BirefNet
     from tools.core.providers.rigify import BlenderRigify
     from tools.core.providers.ace_step import AceStep
@@ -236,7 +237,7 @@ def default_registry() -> Registry:
     providers = [FileImport(), BlenderProcedural(), Pixal3D(), BlenderThumbnail(), BlenderProcessor(),
                  GltfInspector(), GodotImport(), Kiln3D(), Pagan(), Segan(), MfluxFlux2(), BirefNet(),
                  BlenderRigify(), TrellisCpp(), TwoD(), AceStep(), FfmpegAudio(),
-                 UnrealImport(), UnityImport(), ComfyUI(), BlenderLods(), BlenderProps(), SkinTokensRig(), KilnMotions(), PixelMatch(), Meshy()]
+                 UnrealImport(), UnityImport(), ComfyUI(), BlenderLods(), BlenderProps(), SkinTokensRig(), KilnMotions(), PixelMatch(), BackView(), Meshy()]
     for p in providers:
         reg.register(p)
     load_plugins(reg)

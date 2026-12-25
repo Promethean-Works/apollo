@@ -19,6 +19,9 @@ from tools.core import pixal3d_setup as setup
 from tools.core import procs
 from tools.core.licensing import LicenceRecord
 from tools.core.providers import Capability, Provider, ProviderStatus, Requirements, StageContext, StageOutput
+from tools.lib.ai_defaults import mlx_venv_python
+
+VIEWS_SCRIPT = Path(__file__).resolve().parents[1] / "ai_scripts" / "views.py"
 
 # The 20 degree camera the single-view weights are designed around, in radians.
 FOV = "0.3490658503988659"
@@ -71,7 +74,11 @@ class Pixal3D(Provider):
     install_hint = SETUP_HINT
     capabilities = [Capability("mesh.generate.from-image",
                                "Textured GLB from one picture of the object (Pixal3D single-view, C++/GGML)",
-                               inputs={"image": "image.png", "seed": "int"}, outputs={"mesh": "mesh.glb"})]
+                               inputs={"image": "image.png", "seed": "int"}, outputs={"mesh": "mesh.glb"}),
+                    Capability("mesh.generate.from-views",
+                               "Textured GLB from a front and a back picture (Pixal3D multi-view)",
+                               inputs={"image": "image.png", "back": "image.png", "seed": "int"},
+                               outputs={"mesh": "mesh.glb"})]
     requirements = Requirements(
         os=("macos", "linux", "windows"), accelerators=("metal", "cuda", "rocm"),
         min_memory_gb=16, recommended_memory_gb=32, disk_gb=10,
@@ -106,16 +113,30 @@ class Pixal3D(Provider):
         image = Path(ctx.inputs["image"]).resolve()
         out = (ctx.work_dir / "pixal3d.glb").resolve()
         seed = int(ctx.params.get("seed") if ctx.params.get("seed") is not None else 42)
+        both = ctx.capability == "mesh.generate.from-views"
+        models = setup.mv_models_dir() if both else setup.models_dir()
+        if both and not (models / setup.MANIFEST).is_file():
+            raise RuntimeError("front + back weights are not installed: run " + SETUP_HINT.split(":")[0]
+                               + " --multiview")
         steps = int(ctx.params.get("steps") or (FAST_STEPS if setup.steps_patched() else 12))
         if steps != 12 and not setup.steps_patched():
             raise RuntimeError("this engine build cannot change the step count; run the setup again")
 
-        matte = not has_alpha(image)    # an RGBA picture is taken as already cut out
-        argv: list = [setup.cli_path(), "--sv-image", image]
-        if matte:
-            argv += ["--bg-removal", "birefnet"]
-        argv += ["--fov", FOV, "--models", setup.models_dir().resolve(), "--seed", str(seed), "--res", "1024",
-                 "--pixal3d-weights", "sv", "--gss", GUIDANCE, out]
+        if both:
+            matte = False
+            engine_views, paint_views = ctx.work_dir / "views", ctx.work_dir / "paint-views"
+            procs.run([mlx_venv_python(), VIEWS_SCRIPT, "rig", image, Path(ctx.inputs["back"]).resolve(),
+                       engine_views.resolve(), paint_views.resolve()], ctx.log, cwd=ctx.work_dir,
+                      timeout_s=ctx.timeout_s, cancelled=ctx.cancelled)
+            argv: list = [setup.cli_path(), "--views", engine_views.resolve(), "--models", models.resolve(),
+                          "--seed", str(seed), "--res", "1024", "--pixal3d-weights", "mv", "--gss", GUIDANCE, out]
+        else:
+            matte = not has_alpha(image)    # an RGBA picture is taken as already cut out
+            argv = [setup.cli_path(), "--sv-image", image]
+            if matte:
+                argv += ["--bg-removal", "birefnet"]
+            argv += ["--fov", FOV, "--models", models.resolve(), "--seed", str(seed), "--res", "1024",
+                     "--pixal3d-weights", "sv", "--gss", GUIDANCE, out]
         env = os.environ.copy()
         env["PIXAL3D_STEPS"] = str(steps)
         if sys.platform == "linux":
@@ -127,16 +148,22 @@ class Pixal3D(Provider):
             raise RuntimeError("Pixal3D finished but wrote no GLB; see the log")
         # For Pixel Match: the model as the engine wrote it, with the camera it was made with.
         extra, extra_kinds = {}, {}
-        cameras, picture = out.with_suffix(".svviews") / "transforms.json", out.with_suffix(".svviews") / "input.png"
-        if cameras.is_file() and picture.is_file():
+        if both:
+            cameras = paint_views / "transforms.json"
+            pictures = {"picture": paint_views / "view_000.png", "picture_back": paint_views / "view_180.png"}
+        else:
+            cameras = out.with_suffix(".svviews") / "transforms.json"
+            pictures = {"picture": out.with_suffix(".svviews") / "input.png"}
+        if cameras.is_file() and all(p.is_file() for p in pictures.values()):
             raw = ctx.work_dir / "unturned.glb"
             shutil.copy2(out, raw)
-            extra = {"raw": raw, "cameras": cameras, "picture": picture}
-            extra_kinds = {"raw": "mesh.unturned", "cameras": "cameras.json", "picture": "image.png"}
+            extra = {"raw": raw, "cameras": cameras, **pictures}
+            extra_kinds = {"raw": "mesh.unturned", "cameras": "cameras.json",
+                           **{name: "image.png" for name in pictures}}
         face_front(out)
         return StageOutput(
-            {"mesh": out, **extra}, kinds={"mesh": "mesh.glb", **extra_kinds}, model="pixal3d-sv-q8_0-v1", seed=seed,
-            metadata={"engine_commit": setup.COMMIT, "weights_revision": setup.WEIGHTS_REVISION,
+            {"mesh": out, **extra}, kinds={"mesh": "mesh.glb", **extra_kinds}, model="pixal3d-q8_0-v1" if both else "pixal3d-sv-q8_0-v1", seed=seed,
+            metadata={"engine_commit": setup.COMMIT, "weights_revision": setup.MV_REVISION if both else setup.WEIGHTS_REVISION,
                       "steps": steps, "guidance": float(GUIDANCE), "resolution": 1024,
                       "input_sha256": setup.sha256(image), "engine_matting": matte},
             licences=[MATTE_LICENCE] if matte else [])

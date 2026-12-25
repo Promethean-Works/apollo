@@ -11,7 +11,8 @@ use old paths (`backend/`, `app/`, `lib/server/`).
 - Verified on macOS arm64: pipeline and server tests, ruff, a real Pixal3D run.
 - Not verified: web checks (no web code changed), setup from a fresh download, Windows, Linux.
 - Phases 1-3 are committed (not pushed). Phase 4 started: Pixel Match. See `docs/FEATURE_PARITY.md`.
-  Next: front + back and four views, picture brush, spot fix, skins. Still open from phase 2: retopology and
+  Front + back added.
+  Next: four views, picture brush, spot fix, skins. Still open from phase 2: retopology and
   LOD normal maps. Hunyuan3D opt-in comes in phase 5.
 - `apollo_check.gd` logs `!is_inside_tree()` on every Godot check (older than this work).
 

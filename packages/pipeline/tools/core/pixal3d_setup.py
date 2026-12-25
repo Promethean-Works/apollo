@@ -28,6 +28,10 @@ WEIGHTS_REPO = "raven38/pixal3d-sv-q8_0-v1"
 WEIGHTS_REVISION = "46d399ac986f45a0d7f5b1ca5058614d8729a131"
 MANIFEST = "pixal3d-models.json"
 MANIFEST_SHA256 = "e127c0f70e6dc43c07b4c1afc896a7e14353e5c2e7aa6ce0fd82406a6a94c61e"
+MV_REPO = "raven38/pixal3d-q8_0-v1"                 # front + back
+MV_REVISION = "1c4f4bdddb5fef1dc5efa512d4b88e899b10bd91"
+MV_MANIFEST_SHA256 = "5648ee78259808ff2b664574a666cd880c2c2b584ab8cd225bf80480e17d669f"
+MV_DOWNLOAD_GB = 8.1
 MATTE_REPO = "ilintar/trellis2-gguf"
 MATTE_REVISION = "a57397bd3d351599d9729fc144b3f87c3f87d65b"
 MATTE = "birefnet.gguf"
@@ -67,6 +71,10 @@ def engine_dir() -> Path:
 
 def models_dir() -> Path:
     return engine_dir() / "models" / "pixal3d-sv"
+
+
+def mv_models_dir() -> Path:
+    return engine_dir() / "models" / "pixal3d-q8_0-v1"
 
 
 def cli_path() -> Path:
@@ -162,6 +170,27 @@ def get_weights(existing: Path | None) -> None:
         fetch(f"{base}/{name}", target / name)
 
 
+def get_multiview_weights(existing: Path | None) -> None:
+    """The front + back set. Files shared with the single-view set are linked, not fetched again."""
+    target = mv_models_dir()
+    target.mkdir(parents=True, exist_ok=True)
+    for folder in ([existing / "models" / target.name] if existing else []):
+        if folder.is_dir():
+            for source in folder.iterdir():
+                if source.is_file():
+                    _link(source, target / source.name)
+    base = f"https://huggingface.co/{MV_REPO}/resolve/{MV_REVISION}"
+    fetch(f"{base}/{MANIFEST}", target / MANIFEST, MV_MANIFEST_SHA256)
+    for entry in json.loads((target / MANIFEST).read_text(encoding="utf-8"))["files"]:
+        name = Path(entry["name"]).name
+        shared = models_dir() / name
+        if not (target / name).is_file() and shared.is_file() and sha256(shared) == entry["sha256"]:
+            _link(shared, target / name)
+        fetch(f"{base}/{name}", target / name, entry["sha256"])
+    for name in LICENCE_FILES:
+        fetch(f"{base}/{name}", target / name)
+
+
 def cmake_flags() -> list[str]:
     """Metal is picked up by default on a Mac; Linux and Windows name their GPU toolkit."""
     flags = ["-DCMAKE_BUILD_TYPE=Release"]
@@ -187,6 +216,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--yes", action="store_true", help="you have agreed to the download and licences")
     parser.add_argument("--from", dest="existing", type=Path, help="an existing pixal3d.cpp folder to reuse")
+    parser.add_argument("--multiview", action="store_true",
+                        help="also fetch the front + back weights (up to 8.1 GB more)")
     args = parser.parse_args(argv)
     existing = args.existing.expanduser().resolve() if args.existing else None
     if existing and not (existing / "CMakeLists.txt").is_file():
@@ -198,12 +229,15 @@ def main(argv: list[str] | None = None) -> int:
     print(f"Pixal3D engine -> {engine_dir()}\n"
           f"  source:  {UPSTREAM} at {COMMIT[:7]} (MIT), built on this machine\n"
           f"  weights: {'reused from ' + str(existing) if existing else f'{DOWNLOAD_GB} GB from Hugging Face'}\n"
+          f"  front + back: {f'up to {MV_DOWNLOAD_GB} GB more' if args.multiview else 'no (--multiview)'}\n"
           "  licences: Pixal3D code and flow weights MIT; image encoder DINOv3 License; matting model MIT")
     if not args.yes and input("Continue? [y/N] ").strip().lower() != "y":
         return 1
     try:
         get_source(existing)
         get_weights(existing)
+        if args.multiview:
+            get_multiview_weights(existing)
         build()
     except (OSError, RuntimeError, subprocess.CalledProcessError) as e:
         print(f"setup failed: {e}", file=sys.stderr)

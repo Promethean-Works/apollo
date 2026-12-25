@@ -70,12 +70,19 @@ def default_ai_env(extra: dict[str, str] | None = None) -> dict[str, str]:
     return env
 
 
+def ai_env_dir() -> Path:
+    """The Python environment the picture tools run in (``APOLLO_AI_ENV`` overrides)."""
+    return Path(os.environ.get("APOLLO_AI_ENV", Path.home() / ".venv" / "mlx315")).expanduser()
+
+
 def _mlx_bin(name: str) -> str:
     found = shutil.which(name)
     if found:
         return found
-    candidate = Path.home() / ".venv" / "mlx315" / "bin" / name
-    return str(candidate) if candidate.exists() else name
+    for candidate in (ai_env_dir() / "bin" / name, ai_env_dir() / "Scripts" / f"{name}.exe"):
+        if candidate.exists():
+            return str(candidate)
+    return name
 
 
 def rapid_mlx_bin() -> str:
@@ -91,8 +98,10 @@ def mlx_venv_python() -> str:
     exe = shutil.which("mlx-python")
     if exe:
         return exe
-    candidate = Path.home() / ".venv" / "mlx315" / "bin" / "python"
-    return str(candidate) if candidate.exists() else "python"
+    for candidate in (ai_env_dir() / "bin" / "python", ai_env_dir() / "Scripts" / "python.exe"):
+        if candidate.exists():
+            return str(candidate)
+    return "python"
 
 
 def autorig_py() -> Path:
@@ -100,7 +109,18 @@ def autorig_py() -> Path:
     override = os.environ.get("APOLLO_AUTORIG_PY")
     if override:
         return Path(override).expanduser()
-    return Path.home() / ".claude" / "skills" / "blender-kiln" / "plugin" / "tools" / "autorig.py"
+    skill = Path.home() / ".claude" / "skills" / "blender-kiln" / "plugin" / "tools" / "autorig.py"
+    if skill.is_file():
+        return skill
+    try:
+        return kiln_tools() / "autorig.py"
+    except RuntimeError:
+        return skill
+
+
+def kiln_home() -> Path:
+    """Where Apollo keeps the blender-kiln it downloads itself (``APOLLO_KILN_HOME`` overrides)."""
+    return Path(os.environ.get("APOLLO_KILN_HOME", Path.home() / "apollo" / "tools" / "blender-kiln")).expanduser()
 
 
 def kiln_tools() -> Path:
@@ -110,7 +130,8 @@ def kiln_tools() -> Path:
     folders = [Path(override).expanduser()] if override else [
         home / "skills" / "blender-kiln",
         *sorted((home / "plugins" / "cache" / "blender-kiln" / "blender-kiln").glob("*"),
-                key=lambda p: [int(n) if n.isdigit() else 0 for n in p.name.split(".")], reverse=True)]
+                key=lambda p: [int(n) if n.isdigit() else 0 for n in p.name.split(".")], reverse=True),
+        kiln_home() / "plugin"]
     for folder in folders:
         if (folder / "tools" / "review_sheet.py").exists():
             return folder / "tools"

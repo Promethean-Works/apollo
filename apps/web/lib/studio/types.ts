@@ -89,6 +89,7 @@ export type Component = {
   installable: boolean
   removable: boolean
   hint: string
+  command: string
 }
 
 export type Provider = {

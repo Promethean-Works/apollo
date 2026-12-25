@@ -3,7 +3,8 @@ get or remove it. Behind the studio's "Models and dependencies" tab and `python 
 
 Nothing here runs by itself. An install names its size, source and licence first, downloads only
 after consent, and uses pinned revisions. Only what Apollo itself downloaded can be removed:
-caches shared with other programs, and programs installed on the system, are left alone.
+caches shared with other programs, the AI Python environment and programs installed on the system
+are left alone. System programs are installed by the machine's own package manager.
 """
 
 from __future__ import annotations
@@ -17,11 +18,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from tools.core import hunyuan_setup as hunyuan
-from tools.core import locate, optin
+from tools.core import kiln_setup, locate, optin, system_packages
 from tools.core import pixal3d_setup as pixal
 from tools.core import realesrgan_setup as esrgan
 from tools.core.storage import FileLock
-from tools.lib.ai_defaults import autorig_py, hf_hub_cache, mlx_venv_python
+from tools.lib.ai_defaults import ai_env_dir, autorig_py, hf_hub_cache, kiln_home, kiln_tools, mlx_venv_python
 
 HEADROOM_GB = 2      # free space kept beyond a download
 FLUX = ("black-forest-labs/FLUX.2-klein-4B", "e7b7dc27f91deacad38e78976d1f2b499d76a294",
@@ -31,13 +32,20 @@ BIREFNET = ("ZhengPeng7/BiRefNet", "ee8863f3d5a45cee9a24359528309b5b8b8ced06", N
 PYTHON = {"numpy": "numpy", "PIL": "pillow", "scipy": "scipy", "cv2": "opencv-python-headless",
           "torch": "torch", "transformers": "transformers", "timm": "timm", "kornia": "kornia",
           "mflux": "mflux", "huggingface_hub": "huggingface_hub", "trimesh": "trimesh", "rtree": "rtree"}
+if sys.platform != "darwin":
+    del PYTHON["mflux"]                # runs on Apple's MLX only
+AI_PYTHON_VERSION = "3.12"             # for a new environment; an existing one is kept as it is
 TOOLS = {
-    # id: (name, what for, how to get it)
-    "blender": ("Blender", "processes, rigs and renders every model", "https://www.blender.org/download/"),
-    "godot": ("Godot", "checks that a model imports in the game engine", "https://godotengine.org/download/"),
-    "ffmpeg": ("FFmpeg", "converts and measures audio", "https://ffmpeg.org/download.html"),
-    "git": ("Git", "fetches the engine's source", "https://git-scm.com/downloads"),
-    "cmake": ("CMake", "builds the engine", "https://cmake.org/download/"),
+    # id: (name, what for, its download page, licence)
+    "blender": ("Blender", "processes, rigs and renders every model", "https://www.blender.org/download/",
+                "GPL"),
+    "godot": ("Godot", "checks that a model imports in the game engine", "https://godotengine.org/download/",
+              "MIT"),
+    "ffmpeg": ("FFmpeg", "converts and measures audio", "https://ffmpeg.org/download.html", "LGPL or GPL"),
+    "git": ("Git", "fetches the engine's source", "https://git-scm.com/downloads", "GPL-2.0"),
+    "cmake": ("CMake", "builds the engine", "https://cmake.org/download/", "BSD-3-Clause"),
+    "uv": ("uv", "creates the AI Python environment and installs its packages",
+           "https://docs.astral.sh/uv/getting-started/installation/", "Apache-2.0 or MIT"),
 }
 
 
@@ -60,6 +68,7 @@ class Component:
     hint: str = ""                     # what to do by hand when Apollo cannot
     terms: str = ""                    # to agree to before it can be installed or used
     agreed: str = ""                   # the country declared when agreeing
+    command: str = ""                  # what an install runs, when that changes the system
 
 
 def _used(folder: Path) -> float | None:
@@ -128,10 +137,9 @@ def _skintokens() -> Component:
             pass
     return Component("skintokens", "SkinTokens auto-rig", "model", "fits a skeleton to a character",
                      "MIT code and checkpoints", "https://huggingface.co/VAST-AI/SkinTokens", 5.6, here,
-                     str(Path.home() / ".cache" / "blender-kiln" / "skintokens"), None, [],
-                     "" if here else "not set up" if script.is_file() else "the blender-kiln plugin is not installed",
-                     installable=script.is_file(), hint="" if script.is_file() else
-                     "Install the blender-kiln plugin first.")
+                     str(Path.home() / ".cache" / "blender-kiln" / "skintokens"), None, ["blender-kiln"],
+                     "" if here else "not set up" if script.is_file() else "blender-kiln is not installed",
+                     installable=not here)
 
 
 def _hunyuan() -> Component:
@@ -154,11 +162,51 @@ def _esrgan() -> Component:
                      installable=not here, removable=esrgan.weights().is_file())
 
 
+def _kiln() -> Component:
+    try:
+        found = kiln_tools()
+    except RuntimeError:
+        found = None
+    ours = kiln_home()
+    return Component("blender-kiln", "blender-kiln", "tool", "rigging, motions and four-legged walk cycles",
+                     "MIT", kiln_setup.REPO, None, found is not None, str(found or ours), None, ["git"],
+                     "" if found else "not found on this machine", installable=found is None,
+                     removable=(ours / ".git").is_dir(),
+                     command="" if found else f"git fetch {kiln_setup.REPO} {kiln_setup.COMMIT[:7]}")
+
+
+def _ai_python() -> str | None:
+    exe = mlx_venv_python()
+    return None if exe == "python" else exe        # never the system's own Python
+
+
+def _venv_command() -> list[str]:
+    uv = locate.find("uv", env_var="APOLLO_UV")
+    if uv:
+        return [uv, "venv", "--seed", "--python", AI_PYTHON_VERSION, str(ai_env_dir())]
+    return [sys.executable, "-m", "venv", str(ai_env_dir())]
+
+
+def _python_env() -> Component:
+    exe = _ai_python()
+    folder = ai_env_dir()
+    taken = exe is None and folder.exists() and any(folder.iterdir())
+    return Component("python-env", "AI Python environment", "python", "a separate Python for the picture tools",
+                     "Python: PSF License", "https://www.python.org/", None, exe is not None,
+                     str(Path(exe).parent.parent if exe else folder),
+                     missing="" if exe else "not created", installable=exe is None and not taken,
+                     hint=f"{folder} exists but holds no Python: move it away first." if taken else "",
+                     command="" if exe else " ".join(_venv_command()))
+
+
 def missing_python() -> list[str] | None:
     """Packages the AI environment lacks, or None when there is no such environment."""
+    exe = _ai_python()
+    if not exe:
+        return None
     code = f"import importlib.util as u; print(','.join(m for m in {list(PYTHON)!r} if not u.find_spec(m)))"
     try:
-        done = subprocess.run([mlx_venv_python(), "-c", code], capture_output=True, text=True, timeout=60, check=True)
+        done = subprocess.run([exe, "-c", code], capture_output=True, text=True, timeout=60, check=True)
     except (OSError, subprocess.SubprocessError):
         return None
     return [PYTHON[m] for m in done.stdout.strip().split(",") if m]
@@ -168,24 +216,26 @@ def _python() -> Component:
     missing = missing_python()
     return Component("python-packages", "AI Python packages", "python",
                      "what the picture tools run on: " + ", ".join(PYTHON.values()), "each package's own",
-                     "https://pypi.org", None, missing == [], str(Path(mlx_venv_python())),
-                     missing="no AI environment" if missing is None else ", ".join(missing),
-                     installable=bool(missing),
-                     hint="Create a Python environment at ~/.venv/mlx315 first." if missing is None else "")
+                     "https://pypi.org", None, missing == [], _ai_python() or "", None, ["python-env"],
+                     "no AI environment" if missing is None else ", ".join(missing),
+                     installable=missing != [])
 
 
 def _tools() -> list[Component]:
     out = []
-    for cid, (name, purpose, url) in TOOLS.items():
+    for cid, (name, purpose, url, licence) in TOOLS.items():
         found = locate.find(cid, env_var=f"APOLLO_{cid.upper()}")
-        out.append(Component(cid, name, "tool", purpose, source=url, installed=bool(found), location=found or "",
-                             missing="" if found else "not found on this machine",
-                             hint="" if found else "Install it yourself; Apollo does not change the system."))
+        argv = None if found else system_packages.command(cid)
+        out.append(Component(cid, name, "tool", purpose, licence, url, installed=bool(found), location=found or "",
+                             missing="" if found else "not found on this machine", installable=argv is not None,
+                             hint="" if found or argv else system_packages.why_not(cid),
+                             command=" ".join(argv or [])))
     return out
 
 
 def catalog() -> list[Component]:
-    return [*_engine_models(), _hunyuan(), *_hub_models(), _esrgan(), _skintokens(), _python(), *_tools()]
+    return [*_engine_models(), _hunyuan(), *_hub_models(), _esrgan(), _skintokens(), *_tools(), _kiln(),
+            _python_env(), _python()]
 
 
 def get(component_id: str) -> Component:
@@ -211,8 +261,19 @@ def _command(c: Component) -> list[str]:
         return [mlx_venv_python(), "-u", "-c", code]
     if c.id == "skintokens":
         return [sys.executable, "-u", str(autorig_py()), "setup", "--yes"]
+    if c.id == "python-env":
+        return _venv_command()
     if c.id == "python-packages":
-        return [mlx_venv_python(), "-m", "pip", "install", *(missing_python() or [])]
+        uv = locate.find("uv", env_var="APOLLO_UV")
+        pip = [uv, "pip", "install", "--python", mlx_venv_python()] if uv else [
+            mlx_venv_python(), "-m", "pip", "install"]
+        return [*pip, *(missing_python() or [])]
+    if c.id == "blender-kiln":
+        return [sys.executable, "-u", "-m", "tools.core.kiln_setup", "--yes"]
+    if c.id in system_packages.PACKAGES:
+        argv = system_packages.command(c.id)
+        if argv:
+            return argv
     raise RuntimeError(f"Apollo does not install {c.name}: {c.hint or c.source}")
 
 
@@ -233,12 +294,15 @@ def install(component_id: str) -> Component:
         if not c.installed and free < c.size_gb + HEADROOM_GB:
             raise RuntimeError(f"{c.name} needs {c.size_gb:g} GB and {free:.0f} GB is free")
     env = os.environ.copy()
+    env["HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK"] = "1"     # brew must not upgrade other programs
     if c.id in ("flux2-klein", "birefnet"):
         env.pop("HF_HUB_OFFLINE", None)
         env.pop("HF_HOME", None)          # the cache the providers read
     # One install at a time: two would write the same files and build the same engine.
     with FileLock(pixal.engine_dir().parent / ".install.lock"):
-        subprocess.run(_command(c), check=True, env=env, cwd=Path(__file__).resolve().parents[2])
+        # No input: a password or licence prompt fails and shows in the log instead of hanging.
+        subprocess.run(_command(c), check=True, env=env, stdin=subprocess.DEVNULL,
+                       cwd=Path(__file__).resolve().parents[2])
     return get(component_id)
 
 
@@ -250,6 +314,9 @@ def remove(component_id: str) -> Component:
     folder = Path(c.location).resolve()
     if c.id == "realesrgan":
         esrgan.weights().unlink()          # only the file Apollo downloaded, never its folder
+        return get(component_id)
+    if c.id == "blender-kiln":
+        shutil.rmtree(kiln_home())         # only Apollo's own copy is ever removable
         return get(component_id)
     if c.id == "hunyuan3d":
         if folder != hunyuan.engine_dir().resolve() or not (folder / "source" / ".git").is_dir():

@@ -214,6 +214,8 @@ def _component(args: argparse.Namespace) -> int:
     if not args.yes:
         size = f", {c.size_gb:g} GB" if c.size_gb and args.component_cmd == "install" else ""
         print(f"{args.component_cmd} {c.name}{size}\n  source: {c.source}\n  licence: {c.licence or 'its own'}")
+        if c.command and args.component_cmd == "install":
+            print(f"  runs: {c.command}")
         if not sys.stdin.isatty() or input("Continue? [y/N] ").strip().lower() != "y":
             print("not done; pass --yes once you agree")
             return 1

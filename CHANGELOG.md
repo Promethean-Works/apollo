@@ -7,6 +7,10 @@
   what is installed, what each download costs, its source and licence; install after you agree, with
   pinned revisions and a free-space check; remove the model sets Apollo itself downloaded. Programs
   on the system (Blender, Godot, FFmpeg, Git, CMake) are only reported.
+- Models and dependencies now installs Blender, Godot, FFmpeg, Git, CMake and uv (with Homebrew or
+  winget, showing the command first), creates the AI Python environment, and fetches blender-kiln at
+  a pinned commit. A package manager itself is never installed, and Linux without Homebrew gets the
+  command to run by hand.
 - Hero face (`hero_face=yes` in `character-3d` from a picture): the head is cropped, upscaled with
   Real-ESRGAN, built on its own and grafted onto the body. The weights and the two new packages
   (`trimesh`, `rtree`) install from Models and dependencies. The collar join

@@ -64,6 +64,58 @@ class ComponentsTest(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "GB is free"):
                 components.install("pixal3d")
 
+    def bare_machine(self, platform, *programs):
+        """No programs but `programs`, no AI environment, no blender-kiln; all paths in a temp folder."""
+        home = self.engine.parent
+        env = {"APOLLO_AI_ENV": str(home / "ai"), "APOLLO_KILN_HOME": str(home / "kiln")}
+        for patched in (mock.patch.dict(os.environ, env),
+                        mock.patch.object(components.sys, "platform", platform),
+                        mock.patch.object(components.locate, "find",
+                                          side_effect=lambda name, **_: f"/x/{name}" if name in programs else None),
+                        mock.patch.object(components, "mlx_venv_python", return_value="python"),
+                        mock.patch.object(components, "kiln_tools", side_effect=RuntimeError("none"))):
+            patched.start()
+            self.addCleanup(patched.stop)
+
+    def test_system_programs_install_through_the_package_manager(self):
+        self.bare_machine("darwin", "brew")
+        self.assertEqual(components.get("blender").command, "/x/brew install --cask blender")
+        with mock.patch.object(components.subprocess, "run") as run:
+            components.install("cmake")
+        self.assertEqual(run.call_args.args[0], ["/x/brew", "install", "cmake"])
+        self.assertEqual(run.call_args.kwargs["stdin"], components.subprocess.DEVNULL)
+
+    def test_windows_uses_winget_and_linux_has_no_casks(self):
+        self.bare_machine("win32", "winget")
+        self.assertIn("BlenderFoundation.Blender", components.get("blender").command)
+
+    def test_without_a_package_manager_it_says_so(self):
+        self.bare_machine("linux", "brew")
+        self.assertFalse(components.get("godot").installable)          # casks are macOS only
+        self.assertTrue(components.get("ffmpeg").installable)
+        with self.assertRaisesRegex(RuntimeError, "does not install Godot"):
+            components.install("godot")
+
+    def test_the_ai_environment_comes_before_its_packages(self):
+        self.bare_machine("darwin", "uv")
+        components.missing_python.return_value = None          # no environment to look in
+        with self.assertRaisesRegex(RuntimeError, "install AI Python environment first"):
+            components.install("python-packages")
+        self.assertIn("venv --seed --python 3.12", components.get("python-env").command)
+
+    def test_a_folder_that_is_not_an_environment_is_left_alone(self):
+        self.bare_machine("darwin", "uv")
+        folder = self.engine.parent / "ai"
+        folder.mkdir()
+        (folder / "notes.txt").write_text("mine")
+        self.assertFalse(components.get("python-env").installable)
+
+    def test_blender_kiln_needs_git_and_only_apollos_copy_is_removed(self):
+        self.bare_machine("darwin")
+        with self.assertRaisesRegex(RuntimeError, "install Git first"):
+            components.install("blender-kiln")
+        self.assertFalse(components.get("blender-kiln").removable)
+
 
 if __name__ == "__main__":
     unittest.main()

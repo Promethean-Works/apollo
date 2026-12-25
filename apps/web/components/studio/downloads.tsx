@@ -113,7 +113,7 @@ export function Downloads() {
       <Confirm
         open={!!installing}
         title={`Install ${installing?.name}?`}
-        description={`${installing?.size_gb ? `Downloads about ${installing.size_gb} GB` : "Downloads"} from ${installing?.source}. Licence: ${installing?.licence || "its own"}. By installing you agree to it.`}
+        description={`${installing?.size_gb ? `Downloads about ${installing.size_gb} GB` : "Downloads"} from ${installing?.source}. Licence: ${installing?.licence || "its own"}. By installing you agree to it.${installing?.command ? ` This runs: ${installing.command}` : ""}`}
         action="Download and install"
         onClose={() => setInstalling(null)}
         onConfirm={async () => {

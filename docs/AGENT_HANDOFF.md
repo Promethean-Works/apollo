@@ -25,6 +25,9 @@ use old paths (`backend/`, `app/`, `lib/server/`).
   LOD normal maps.
   Hero face done (PIPELINES §2l): one real run passed validation; the collar join is ragged.
   Next idea for it: a way to set the cut height by hand (AssetFurnace has one).
+  Models and dependencies installs system programs (brew/winget), the AI environment and
+  blender-kiln (`tools/core/system_packages.py`, `kiln_setup.py`). No package-manager install was
+  run (everything is already on this Mac); winget and Linux are untested.
 - `apollo_check.gd` logs `!is_inside_tree()` on every Godot check (older than this work).
 
 ## 2026-12-25 (later): browser test pass and fixes (not committed)

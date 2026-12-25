@@ -206,6 +206,20 @@ ship where the licence does not apply. A cut-out stage (BiRefNet) comes first; n
 views or skins. Never run by Apollo, so speed, memory, quality and which way the model faces are
 unknown.
 
+## 2k. Four-legged characters
+
+`character-3d` with `body=quadruped` (rig: SkinTokens) and `motions=idle,walk`: blender-kiln's
+`quadruped.py` scripts the two cycles and checks the legs never lock straight. The clips are
+`idle_loop` and `walk_loop`, walking in place; the walk's ground speed is in the stage record
+(`walk_speed_m_s`), and a game must move the animal at that speed or the feet slide. Set
+`target_height_m` to the animal's own height (the default, 1.8, is a person's). A picture or file
+seen side-on needs `facing=left` or `right`; an animal is then squared up by its left/right symmetry
+(within 30°), because a model a few degrees crooked loses a leg in the rig. One real run (a drawn dog,
+M1 Pro 16 GB) passed the Godot check after a 17° correction. Its walk was a short, slow, slightly
+crouched step (0.056 m/s): the tool shortens the stride until straight-standing legs stay bent. The rig is refused when a leg, the neck or the head
+cannot be found, which happens when legs touch or hide each other. No running, sitting or other
+motions, and no Unity names.
+
 ## 3. Planned pipelines
 
 | Pipeline | Stages (summary) | Status |

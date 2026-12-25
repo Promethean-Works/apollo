@@ -59,7 +59,8 @@ class SkinTokensRig(_KilnProvider):
     script = "autorig.py"
     install_hint = ("Install the blender-kiln plugin, then `python3 <plugin>/tools/autorig.py setup --yes` "
                     "(about 5.6 GB)")
-    capabilities = [Capability("mesh.rig", "Fit a skeleton and skin weights to a humanoid in a T or A pose",
+    capabilities = [Capability("mesh.rig", "Fit a skeleton and skin weights to a humanoid in a T or A pose, "
+                                           "or to a standing four-legged animal",
                                inputs={"mesh": "mesh.glb"}, outputs={"mesh": "mesh.glb", "report": "report.json"})]
     requirements = Requirements(min_memory_gb=16, recommended_memory_gb=16, disk_gb=6,
                                 accelerators=("metal", "cuda", "rocm"),
@@ -90,9 +91,10 @@ class SkinTokensRig(_KilnProvider):
         source = ctx.work_dir / "character.glb"
         shutil.copy2(ctx.inputs["mesh"], source)
         out_dir = ctx.work_dir / "rig"
+        body = ctx.params.get("body") or "humanoid"
         try:
             procs.run([sys.executable, status.location, "rig", "--asset", source, "--out", out_dir,
-                       "--body", "humanoid"], ctx.log, cwd=ctx.work_dir, env=_env(), timeout_s=ctx.timeout_s,
+                       "--body", body], ctx.log, cwd=ctx.work_dir, env=_env(), timeout_s=ctx.timeout_s,
                       cancelled=ctx.cancelled)
         except procs.ProcessFailed as e:
             # The rigger says what is wrong with the model: pass that on, not only the exit code.
@@ -100,7 +102,8 @@ class SkinTokensRig(_KilnProvider):
             raise RuntimeError(why[-1].removeprefix("autorig: FAIL: ") if why else str(e)) from e
         rigged = out_dir / "character_rigged.glb"
         if not rigged.is_file():
-            raise RuntimeError("the auto-rigger wrote no rigged GLB; see the log (is the model in a T or A pose?)")
+            pose = "standing on four legs, head forward" if body == "quadruped" else "in a T or A pose"
+            raise RuntimeError(f"the auto-rigger wrote no rigged GLB; see the log (is the model {pose}?)")
         report = ctx.work_dir / "rig.json"
         lines = [l for l in ctx.log.read_text(errors="replace").splitlines() if l.startswith("autorig: {")]
         data = json.loads(lines[-1].split("autorig: ", 1)[1]) if lines else {}
@@ -157,4 +160,53 @@ class KilnMotions(_KilnProvider):
         return StageOutput(artifacts, kinds=kinds, metadata={"motions": motions}, model="Kimodo-SOMA-RP-v1.1")
 
 
-__all__ = ["SkinTokensRig", "KilnMotions"]
+class KilnGaits(_KilnProvider):
+    id = "kiln-quadruped"
+    name = "Four-legged walk and idle"
+    script = "quadruped.py"
+    install_hint = "Install the blender-kiln plugin"
+    generative_ai = False
+    CLIPS = ("idle", "walk")
+    capabilities = [Capability("mesh.animate.quadruped", "Scripted walk and idle cycles on a four-legged rig",
+                               inputs={"mesh": "mesh.glb", "motions": "text"},
+                               outputs={"mesh": "mesh.glb", "report": "report.json"})]
+    requirements = Requirements(min_memory_gb=4, disk_gb=1, evidence="Blender's own minimums")
+    licences = [LicenceRecord("blender-kiln quadruped.py (scripted cycles)", "not-applicable", code_licence="MIT",
+                              source_url="https://github.com/instruktlabs/kiln", verified_on="2026-12-25")]
+
+    def run(self, ctx: StageContext) -> StageOutput:
+        status = self.detect()
+        if not status.installed:
+            raise RuntimeError("; ".join(status.missing))
+        motions = [m.strip() for m in str(ctx.params.get("motions") or "").split(",") if m.strip()]
+        if not motions or set(motions) - set(self.CLIPS):
+            raise ValueError(f"a four-legged rig has these motions: {', '.join(self.CLIPS)}")
+        source = ctx.work_dir / "character.glb"
+        shutil.copy2(ctx.inputs["mesh"], source)
+        out_dir = ctx.work_dir / "anim"
+        animated = out_dir / "character_animated.glb"
+        report = out_dir / "quadruped-report.json"
+        try:
+            procs.run([blender_exe(), "--background", "--factory-startup", "--python-exit-code", "1",
+                       "--python", status.location, "--", "--asset", source, "--out", out_dir,
+                       "--motions", ",".join(motions)],
+                      ctx.log, cwd=ctx.work_dir, timeout_s=ctx.timeout_s, cancelled=ctx.cancelled)
+        except procs.ProcessFailed as e:
+            if not report.is_file():      # it exits 1 too when a cycle it wrote fails its own check
+                lines = [l for l in ctx.log.read_text(errors="replace").splitlines() if l.startswith("quadruped:")]
+                raise RuntimeError(lines[-1] if lines else str(e)) from e
+        if not animated.is_file() or not report.is_file():
+            raise RuntimeError("no animated GLB was written; see the log")
+        data = json.loads(report.read_text(encoding="utf-8"))
+        bent = [name for name, m in data.items() if not m.get("ok")]
+        if bent:
+            raise RuntimeError(f"the legs lock straight in: {', '.join(bent)}; see the report in the log")
+        # Godot loops a clip whose name ends in _loop and drops the suffix.
+        glb.rename_nodes(animated, animated, {m: f"{m}_loop" for m in motions}, kind="animations")
+        return StageOutput({"mesh": animated, "report": report},
+                           kinds={"mesh": "mesh.glb", "report": "report.json"},
+                           metadata={"motions": motions,
+                                     "walk_speed_m_s": data.get("walk", {}).get("root_speed_m_s")})
+
+
+__all__ = ["SkinTokensRig", "KilnMotions", "KilnGaits"]

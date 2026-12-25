@@ -18,6 +18,8 @@ use old paths (`backend/`, `app/`, `lib/server/`).
   Hunyuan3D opt-in (PIPELINES §2j): no weights, port or environments were downloaded. This Mac's
   timezone is Europe/Lisbon; do not run it here unless the owner says they are outside the territory
   the licence excludes.
+  Quadrupeds done (PIPELINES §2k): one real dog, Godot check passed. Not tried: a cat or other shape,
+  a front-on picture, a skin of an animal.
   Real skin run (two-view rigged character, macOS): mesh, weights and motions byte-identical, Godot
   check passed. Not tried: a skin of a prop, of a one-view model or of a spot-fixed version. Still open from phase 2: retopology and
   LOD normal maps.

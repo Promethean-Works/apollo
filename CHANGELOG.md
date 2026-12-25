@@ -7,6 +7,9 @@
   what is installed, what each download costs, its source and licence; install after you agree, with
   pinned revisions and a free-space check; remove the model sets Apollo itself downloaded. Programs
   on the system (Blender, Godot, FFmpeg, Git, CMake) are only reported.
+- Four-legged characters: `character-3d` with `body=quadruped` rigs a standing animal with
+  SkinTokens and plays scripted idle and walk cycles (blender-kiln's). `facing` turns a model or
+  picture seen side-on to face forward.
 - Hunyuan3D 2.0 as another image-to-3D model (`provider.source=hunyuan3d`, Apple Silicon), off by
   default: its licence excludes the EU, the UK and South Korea. It turns on only after you agree and
   name your country (Models and dependencies, or `component accept`); output is marked

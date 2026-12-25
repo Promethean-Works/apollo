@@ -117,6 +117,19 @@ def _unity_bone_names(state: RunState, ctx: StageContext) -> StageOutput:
     return StageOutput({"mesh": out}, kinds={"mesh": "mesh.glb"}, metadata={"renamed": renamed})
 
 
+# How far to turn a model so the head it shows in its picture ends up pointing forward (+Z).
+_FACING = {"front": 0, "left": 90, "right": -90, "back": 180}
+
+
+def _face_front(state: RunState, ctx: StageContext) -> StageOutput:
+    out = ctx.work_dir / "turned.glb"
+    degrees = ctx.params["degrees"]
+    # An animal drawn from the side rarely comes back dead straight, and the rigger needs it to.
+    squared = glb.symmetry_yaw(ctx.inputs["mesh"], degrees) if ctx.params.get("square") else 0.0
+    glb.turn(ctx.inputs["mesh"], out, degrees + squared)
+    return StageOutput({"mesh": out}, kinds={"mesh": "mesh.glb"}, metadata={"turned_deg": degrees + squared})
+
+
 def _validate_character(state: RunState, ctx: StageContext) -> StageOutput:
     processing = None
     rep = ctx.inputs.get("processing")
@@ -735,13 +748,28 @@ def _character_3d_stages(p: dict) -> list[Stage]:
     height = _number(p, "target_height_m", None)
     budget = _number(p, "max_triangles", 20000, whole=True)
     texture = _number(p, "max_texture_px", 2048, whole=True)
-    rigger = p.get("provider.rig") or "blender-rigify"
+    body = p.get("body") or "humanoid"
+    if body not in ("humanoid", "quadruped"):
+        raise ValueError(f"body must be humanoid or quadruped, not {body!r}")
+    animal = body == "quadruped"
+    facing = p.get("facing") or "front"
+    if facing not in _FACING:
+        raise ValueError(f"facing must be one of {', '.join(_FACING)}, not {facing!r}")
+    rigger = p.get("provider.rig") or ("skintokens" if animal else "blender-rigify")
     motions = ",".join(m.strip() for m in str(p.get("motions") or "").split(",") if m.strip())
     bone_names = p.get("bone_names") or "keep"
     if bone_names not in ("keep", "unity"):
         raise ValueError(f"bone_names must be keep or unity, not {bone_names!r}")
     if (motions or bone_names == "unity") and rigger != "skintokens":
         raise ValueError("motions and Unity bone names need the SkinTokens rig (provider.rig=skintokens)")
+    if animal:
+        if rigger != "skintokens":
+            raise ValueError("a four-legged animal needs the SkinTokens rig (provider.rig=skintokens)")
+        if bone_names == "unity":
+            raise ValueError("Unity Humanoid bone names are for humanoids")
+        other = set(motions.split(",")) - {"", "idle", "walk"}
+        if other:
+            raise ValueError(f"a four-legged animal has idle and walk, not {', '.join(sorted(other))}")
     source = p.get("source") or "import"
     if source == "image":
         seed = p.get("seed")
@@ -754,6 +782,11 @@ def _character_3d_stages(p: dict) -> list[Stage]:
                         params={"path": _required(p, "path", "a GLB file"), "licence": p.get("licence") or "unknown",
                                 "licence_note": p.get("licence_note") or ""}, marks="generated")]
         mesh = "source:source"
+    if animal or _FACING[facing]:
+        stages.append(Stage("face-front", builtin=_face_front, title="Turn it to face forward",
+                            params={"degrees": _FACING[facing], "square": animal}, inputs={"mesh": mesh},
+                            marks="generated"))
+        mesh = "face-front:mesh"
     stages += [
         Stage("inspect-raw", capability="mesh.inspect", provider="gltf-inspect", title="Measure the raw mesh",
               inputs={"mesh": mesh}, timeout_s=300),
@@ -764,11 +797,13 @@ def _character_3d_stages(p: dict) -> list[Stage]:
                       "texture_format": _texture_format(p)}),
         Stage("rig", capability="mesh.rig", provider=rigger, title="Rig the character",
               inputs={"mesh": "process:mesh"}, marks="processed", timeout_s=1800,
-              params={"target_height_m": height, "skin": True}),
+              params={"target_height_m": height, "skin": True, **({"body": body} if animal else {})}),
     ]
     rigged = "rig:mesh"
     if motions:
-        stages.append(Stage("animate", capability="mesh.animate", provider="kiln-motions", title="Play preset motions",
+        stages.append(Stage("animate", capability="mesh.animate.quadruped" if animal else "mesh.animate",
+                            provider="kiln-quadruped" if animal else "kiln-motions",
+                            title="Walk and idle cycles" if animal else "Play preset motions",
                             inputs={"mesh": rigged}, params={"motions": motions}, marks="processed", timeout_s=1800))
         rigged = "animate:mesh"
     if bone_names == "unity":
@@ -833,9 +868,14 @@ CHARACTER_3D = Pipeline(
         ParamSpec("upright", "Stand it upright", "choice", "auto", ["auto", "yes", "no"],
                   help="auto: off. The straightening is made for props and tips a character with its arms out"),
         ParamSpec("provider.rig", "Rig", "choice", "blender-rigify", ["blender-rigify", "skintokens"],
-                  help="skintokens: learned skeleton and weights, needed for motions"),
+                  help="skintokens: learned skeleton and weights, needed for motions and for animals"),
+        ParamSpec("body", "Body", "choice", "humanoid", ["humanoid", "quadruped"],
+                  help="quadruped: a standing four-legged animal (rig: skintokens); set the height to its own"),
+        ParamSpec("facing", "Where the head points", "choice", "front", ["front", "left", "right", "back"],
+                  help="in the picture or file, seen from the front; it is turned to face forward"),
         ParamSpec("motions", "Motions", "text", None,
-                  help="comma separated, e.g. idle,walk,run,jump,wave,dance", show_when={"provider.rig": ["skintokens"]}),
+                  help="comma separated, e.g. idle,walk,run,jump,wave,dance; a quadruped has idle and walk",
+                  show_when={"provider.rig": ["skintokens"]}),
         ParamSpec("bone_names", "Bone names", "choice", "keep", ["keep", "unity"],
                   help="unity: names Unity's Humanoid avatar maps by itself", show_when={"provider.rig": ["skintokens"]}),
         ParamSpec("texture_format", "Texture format", "choice", "keep", ["keep", "webp"]),

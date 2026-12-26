@@ -5,6 +5,20 @@ use old paths (`backend/`, `app/`, `lib/server/`).
 
 **Start here: `docs/PLAN_NEXT.md`** (what is next, the owner's rules, open decisions).
 
+## 2026-12-26: projects are folders (branch `feat/project-folders`)
+
+- ADR 0008. Plan for the rest: `docs/KILN_PARITY.md`.
+- Publishing (`tools/core/publish.py`, `asset publish`) copies a package into the game folder.
+  Not tried in a real engine project.
+- Each tab sends `?project=`; agents, the assistant and MCP calls without it use the last opened.
+- `PUT /api/studio/projects/{name}` is gone: `POST /api/studio/projects/open` replaces it.
+- Verified on macOS arm64: pipeline tests, server ruff and pytest, web lint, i18n, typecheck and
+  build; open folder, switch and publish in Chrome with a stand-in package.
+- Not verified: a real pipeline run to publish, any engine, Windows, Linux, Docker, the library
+  import in the browser, an outside agent in a project folder.
+- Open: adding model files already in the folder as assets. The Models page still reads the global
+  `source-assets/models`.
+
 ## 2026-12-26: Models & tools page (branch `feat/models-and-tools`)
 
 - "Providers" is now "Models & tools" at `/tools/`; `/providers/` forwards in the browser. Tabs:

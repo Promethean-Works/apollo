@@ -863,7 +863,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/studio/projects/{name}": {
+    "/api/studio/folders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Browse Folders
+         * @description Folders on the server, to choose a project from. No files are listed.
+         */
+        get: operations["browse_folders_api_studio_folders_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/studio/projects/open": {
         parameters: {
             query?: never;
             header?: never;
@@ -871,11 +891,53 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Save Project */
-        put: operations["save_project_api_studio_projects__name__put"];
+        put?: never;
+        /**
+         * Open Project
+         * @description Open a folder as a project. The first time, `<folder>/apollo/` is created.
+         */
+        post: operations["open_project_api_studio_projects_open_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/studio/projects/assets-dir": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Assets Dir
+         * @description Where the project's finished assets go, relative to its folder.
+         */
+        put: operations["set_assets_dir_api_studio_projects_assets_dir_put"];
         post?: never;
-        /** Remove Project */
-        delete: operations["remove_project_api_studio_projects__name__delete"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/studio/projects/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import Library
+         * @description Copy the assets of another library folder into the project.
+         */
+        post: operations["import_library_api_studio_projects_import_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -893,6 +955,23 @@ export interface paths {
         /** Activate Project */
         post: operations["activate_project_api_studio_projects__name__activate_post"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/studio/projects/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Project */
+        delete: operations["remove_project_api_studio_projects__name__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1036,6 +1115,26 @@ export interface paths {
          * @description Copy a package into a chosen folder. The pipeline never overwrites.
          */
         post: operations["export_asset_api_studio_assets__asset_id__export_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/studio/assets/{asset_id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish Asset
+         * @description Add a version's package to the game folder, replacing only what Apollo wrote.
+         */
+        post: operations["publish_asset_api_studio_assets__asset_id__publish_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1694,6 +1793,11 @@ export interface components {
              */
             brief: string;
         };
+        /** AssetsDir */
+        AssetsDir: {
+            /** Assets Dir */
+            assets_dir: string;
+        };
         /** AuditEntryOut */
         AuditEntryOut: {
             /** Id */
@@ -1869,6 +1973,11 @@ export interface components {
             to: string;
             /** Version */
             version?: string | null;
+        };
+        /** FolderPath */
+        FolderPath: {
+            /** Path */
+            path: string;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -2077,13 +2186,6 @@ export interface components {
              * @enum {string}
              */
             status: "pending" | "in_progress" | "completed" | "cancelled" | "blocked";
-        };
-        /** ProjectIn */
-        ProjectIn: {
-            /** Repo Root */
-            repo_root: string;
-            /** Library */
-            library?: string | null;
         };
         /** ProviderField */
         ProviderField: {
@@ -4046,18 +4148,49 @@ export interface operations {
             };
         };
     };
-    save_project_api_studio_projects__name__put: {
+    browse_folders_api_studio_folders_get: {
+        parameters: {
+            query?: {
+                path?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    open_project_api_studio_projects_open_post: {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                name: string;
-            };
+            path?: never;
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ProjectIn"];
+                "application/json": components["schemas"]["FolderPath"];
             };
         };
         responses: {
@@ -4083,23 +4216,70 @@ export interface operations {
             };
         };
     };
-    remove_project_api_studio_projects__name__delete: {
+    set_assets_dir_api_studio_projects_assets_dir_put: {
         parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                name: string;
+            query?: {
+                /** @description The project's name. Without it, the one opened last. */
+                project?: string | null;
             };
+            header?: never;
+            path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetsDir"];
+            };
+        };
         responses: {
             /** @description Successful Response */
-            204: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_library_api_studio_projects_import_post: {
+        parameters: {
+            query?: {
+                /** @description The project's name. Without it, the one opened last. */
+                project?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FolderPath"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
             };
             /** @description Validation Error */
             422: {
@@ -4141,9 +4321,41 @@ export interface operations {
             };
         };
     };
-    list_assets_api_studio_assets_get: {
+    remove_project_api_studio_projects__name__delete: {
         parameters: {
             query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_assets_api_studio_assets_get: {
+        parameters: {
+            query?: {
+                /** @description The project's name. Without it, the one opened last. */
+                project?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -4161,11 +4373,23 @@ export interface operations {
                     };
                 };
             };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
         };
     };
     create_asset_api_studio_assets_post: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The project's name. Without it, the one opened last. */
+                project?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -4200,7 +4424,10 @@ export interface operations {
     };
     show_asset_api_studio_assets__asset_id__get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The project's name. Without it, the one opened last. */
+                project?: string | null;
+            };
             header?: never;
             path: {
                 asset_id: string;
@@ -4233,7 +4460,10 @@ export interface operations {
     };
     delete_asset_api_studio_assets__asset_id__delete: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The project's name. Without it, the one opened last. */
+                project?: string | null;
+            };
             header?: never;
             path: {
                 asset_id: string;
@@ -4262,7 +4492,10 @@ export interface operations {
     };
     show_version_api_studio_assets__asset_id__versions__version__get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The project's name. Without it, the one opened last. */
+                project?: string | null;
+            };
             header?: never;
             path: {
                 asset_id: string;
@@ -4298,6 +4531,8 @@ export interface operations {
         parameters: {
             query: {
                 path: string;
+                /** @description The project's name. Without it, the one opened last. */
+                project?: string | null;
             };
             header?: never;
             path: {
@@ -4330,7 +4565,10 @@ export interface operations {
     };
     run_asset_api_studio_assets__asset_id__run_post: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The project's name. Without it, the one opened last. */
+                project?: string | null;
+            };
             header?: never;
             path: {
                 asset_id: string;
@@ -4367,7 +4605,10 @@ export interface operations {
     };
     resume_asset_api_studio_assets__asset_id__resume_post: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The project's name. Without it, the one opened last. */
+                project?: string | null;
+            };
             header?: never;
             path: {
                 asset_id: string;
@@ -4404,7 +4645,10 @@ export interface operations {
     };
     decide_gate_api_studio_assets__asset_id__decide_post: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The project's name. Without it, the one opened last. */
+                project?: string | null;
+            };
             header?: never;
             path: {
                 asset_id: string;
@@ -4441,7 +4685,10 @@ export interface operations {
     };
     export_asset_api_studio_assets__asset_id__export_post: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The project's name. Without it, the one opened last. */
+                project?: string | null;
+            };
             header?: never;
             path: {
                 asset_id: string;
@@ -4476,9 +4723,52 @@ export interface operations {
             };
         };
     };
+    publish_asset_api_studio_assets__asset_id__publish_post: {
+        parameters: {
+            query?: {
+                /** @description The project's name. Without it, the one opened last. */
+                project?: string | null;
+            };
+            header?: never;
+            path: {
+                asset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionIn"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     export_roblox_api_studio_assets__asset_id__roblox_post: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The project's name. Without it, the one opened last. */
+                project?: string | null;
+            };
             header?: never;
             path: {
                 asset_id: string;
@@ -4515,7 +4805,10 @@ export interface operations {
     };
     disclosure_api_studio_assets__asset_id__disclosure_post: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The project's name. Without it, the one opened last. */
+                project?: string | null;
+            };
             header?: never;
             path: {
                 asset_id: string;
@@ -4552,7 +4845,10 @@ export interface operations {
     };
     reviews_api_studio_reviews_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The project's name. Without it, the one opened last. */
+                project?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -4570,11 +4866,23 @@ export interface operations {
                     };
                 };
             };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
         };
     };
     pipelines_api_studio_pipelines_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The project's name. Without it, the one opened last. */
+                project?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -4590,11 +4898,23 @@ export interface operations {
                     "application/json": unknown[];
                 };
             };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
         };
     };
     plan_api_studio_plan_post: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The project's name. Without it, the one opened last. */
+                project?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -4631,6 +4951,8 @@ export interface operations {
         parameters: {
             query?: {
                 refresh?: boolean;
+                /** @description The project's name. Without it, the one opened last. */
+                project?: string | null;
             };
             header?: never;
             path?: never;
@@ -4662,7 +4984,10 @@ export interface operations {
     };
     install_provider_api_studio_providers__provider_id__install_post: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The project's name. Without it, the one opened last. */
+                project?: string | null;
+            };
             header?: never;
             path: {
                 provider_id: string;
@@ -4695,7 +5020,10 @@ export interface operations {
     };
     components_api_studio_components_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The project's name. Without it, the one opened last. */
+                project?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -4711,11 +5039,23 @@ export interface operations {
                     "application/json": unknown[];
                 };
             };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
         };
     };
     install_component_api_studio_components__component_id__install_post: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The project's name. Without it, the one opened last. */
+                project?: string | null;
+            };
             header?: never;
             path: {
                 component_id: string;
@@ -4748,7 +5088,10 @@ export interface operations {
     };
     accept_component_api_studio_components__component_id__accept_post: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The project's name. Without it, the one opened last. */
+                project?: string | null;
+            };
             header?: never;
             path: {
                 component_id: string;
@@ -4785,7 +5128,10 @@ export interface operations {
     };
     revoke_component_api_studio_components__component_id__revoke_post: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The project's name. Without it, the one opened last. */
+                project?: string | null;
+            };
             header?: never;
             path: {
                 component_id: string;
@@ -4818,7 +5164,10 @@ export interface operations {
     };
     remove_component_api_studio_components__component_id__remove_post: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The project's name. Without it, the one opened last. */
+                project?: string | null;
+            };
             header?: never;
             path: {
                 component_id: string;
@@ -4851,7 +5200,10 @@ export interface operations {
     };
     get_connected_api_studio_connected_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The project's name. Without it, the one opened last. */
+                project?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -4867,12 +5219,23 @@ export interface operations {
                     "application/json": unknown[];
                 };
             };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
         };
     };
     get_commands_api_studio_commands_get: {
         parameters: {
             query?: {
                 refresh?: boolean;
+                /** @description The project's name. Without it, the one opened last. */
+                project?: string | null;
             };
             header?: never;
             path?: never;
@@ -4906,6 +5269,8 @@ export interface operations {
         parameters: {
             query?: {
                 limit?: number;
+                /** @description The project's name. Without it, the one opened last. */
+                project?: string | null;
             };
             header?: never;
             path?: never;
@@ -4935,7 +5300,10 @@ export interface operations {
     };
     start_command_api_studio_runs_post: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The project's name. Without it, the one opened last. */
+                project?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -5102,6 +5470,8 @@ export interface operations {
         parameters: {
             query?: {
                 dir?: string;
+                /** @description The project's name. Without it, the one opened last. */
+                project?: string | null;
             };
             header?: never;
             path?: never;
@@ -5133,6 +5503,8 @@ export interface operations {
         parameters: {
             query: {
                 path: string;
+                /** @description The project's name. Without it, the one opened last. */
+                project?: string | null;
             };
             header?: never;
             path?: never;
@@ -5164,6 +5536,8 @@ export interface operations {
         parameters: {
             query: {
                 name: string;
+                /** @description The project's name. Without it, the one opened last. */
+                project?: string | null;
             };
             header?: never;
             path?: never;
@@ -5199,7 +5573,10 @@ export interface operations {
     };
     list_models_api_studio_models_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The project's name. Without it, the one opened last. */
+                project?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -5215,11 +5592,23 @@ export interface operations {
                     "application/json": unknown[];
                 };
             };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
         };
     };
     read_model_api_studio_models__name__get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The project's name. Without it, the one opened last. */
+                project?: string | null;
+            };
             header?: never;
             path: {
                 name: string;

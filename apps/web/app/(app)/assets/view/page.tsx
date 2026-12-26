@@ -19,6 +19,7 @@ import { Choice, Confirm, Muted, PageTitle, Problem, done, failed } from "@/comp
 import { FileDialog, FileGrid, GlbView, type Shown } from "@/components/studio/file-preview"
 import { DecideButtons, DecideDialog, type Deciding } from "@/components/studio/gates"
 import { LicencePanel, StageTimeline, ValidationTable } from "@/components/studio/panels"
+import { PublishButton } from "@/components/studio/publish-button"
 import { RobloxExport } from "@/components/studio/roblox-export"
 import { RunView } from "@/components/studio/run-view"
 import { NeckCut, canRecut } from "@/components/studio/neck-cut"
@@ -110,10 +111,10 @@ function Asset({ id }: { id: string }) {
     }
   }
 
-  async function copy(path: "export" | "disclosure") {
+  async function disclose() {
     try {
-      await studio(`/assets/${id}/${path}`, { method: "POST", body: { version, to: dest } })
-      done(path === "export" ? "Package copied" : "Report written", dest)
+      await studio(`/assets/${id}/disclosure`, { method: "POST", body: { version, to: dest } })
+      done("Report written", dest)
     } catch (e) {
       failed(e)
     }
@@ -122,6 +123,7 @@ function Asset({ id }: { id: string }) {
   return (
     <div className="flex flex-col gap-4">
       <PageTitle title={asset.name} description={`${asset.category} · ${asset.engine} · ${asset.id}${asset.brief ? ` · ${asset.brief}` : ""}`}>
+        {asset.publish_to ? <PublishButton asset={id} version={rec?.exported ? version : null} published={asset.published} onPublished={reload} /> : null}
         {resumable ? <Button variant="outline" onClick={resume}><RotateCcwIcon data-icon="inline-start" /> Resume {version}</Button> : null}
         <Button nativeButton={false} render={<Link href={`/assets/new/?asset=${id}${version ? `&from=${version}` : ""}`} />}>
           <GitBranchIcon data-icon="inline-start" /> New version
@@ -291,11 +293,10 @@ function Asset({ id }: { id: string }) {
                     <CardContent className="grid gap-4">
                       <FileGrid files={packaged.map((a) => ({ ...file(a.path), bytes: a.bytes }))} />
                       <div className="grid gap-1.5">
-                        <Muted>A folder on the server: your game&apos;s assets folder for the package, or anywhere for the Steam AI-content disclosure. Packages never overwrite files.</Muted>
+                        <Muted>A folder on the server for the Steam AI-content disclosure or a Roblox copy.</Muted>
                         <div className="flex flex-wrap gap-2">
                           <Input value={dest} onChange={(e) => setDest(e.target.value)} placeholder="/path/to/game/assets/props" aria-label="Destination folder" className="min-w-64 flex-1 font-mono text-xs" />
-                          <Button onClick={() => copy("export")} disabled={!dest}>Copy package</Button>
-                          <Button variant="outline" onClick={() => copy("disclosure")} disabled={!dest}>Write disclosure</Button>
+                          <Button variant="outline" onClick={disclose} disabled={!dest}>Write disclosure</Button>
                         </div>
                       </div>
                       <RobloxExport key={version} asset={id} version={version} to={dest} />

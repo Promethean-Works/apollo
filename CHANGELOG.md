@@ -8,6 +8,16 @@
 - Apps lists only what you start or open: Kiln Studio, AssetFurnace, Unreal Editor and NgenSprite.
   Blender, FLUX.2 klein, ACE-Step, KILN, PAGAN and SEGAN were repeats of entries under Engines.
 
+## Unreleased: rights of imported files
+
+### Fixed
+- An imported file declared `not-applicable` showed as "Yours". It is now recorded as
+  "Conditions: declared by the user, not verified", like `commercial-clear`.
+- The licence note can be written on every form that asks for a licence, and is kept for pictures.
+
+### Removed
+- "Concept image's licence" on "3D prop from brief", which was never read.
+
 ## Unreleased: interrupted runs
 
 ### Added

@@ -13,6 +13,15 @@ use old paths (`backend/`, `app/`, `lib/server/`).
 - Verified on macOS arm64: web lint/i18n/typecheck/build, server pytest and ruff, pipeline tests, and
   the redirect and Apps tab in headless Chromium against a temporary data folder.
 
+## 2026-12-26: rights of imported files (branch `fix/import-rights`)
+
+- A declared `not-applicable` or `commercial-clear` is recorded as `conditional`, "declared by the
+  user, not verified". Only brush masks Apollo makes stay `not-applicable` (`made_in_apollo`).
+- Every form that asks for a licence also takes a note. Unused concept-image licence removed.
+- Decided by the owner: blocked licences stay warnings; packaging and export are not stopped.
+- Versions made before this keep their old records.
+- Verified on macOS arm64: pipeline tests, server ruff and pytest. Not tried in the browser.
+
 ## 2026-12-26: interrupted runs (branch `feat/recover-jobs`)
 
 - How it works: ARCHITECTURE, the paragraph on runs (`studio/runs.py`, `tools/lib/runjob.py`).

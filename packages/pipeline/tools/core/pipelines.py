@@ -483,7 +483,7 @@ def _brush_stages(p: dict, seed: int, on: str, picture: str) -> tuple[list[Stage
     for n, brush in enumerate(mine, 1):
         stages.append(Stage(f"mask-{on}-{n}", capability="source.import", provider="file-import",
                             title=f"Brush stroke {n} ({on})",
-                            params={"path": brush["mask"], "licence": "not-applicable", "licence_note": "brush mask"}))
+                            params={"path": brush["mask"], "licence": "not-applicable", "licence_note": "brush mask", "made_in_apollo": True}))
         stages.append(Stage(f"brush-{on}-{n}", capability="image.brush", provider=_painter(p),
                             title=f"Brush the {on} picture", params={"seed": seed, "instruction": brush["text"]},
                             inputs={"image": picture, "mask": f"mask-{on}-{n}:source"}, marks="generated",
@@ -502,6 +502,11 @@ def _painter(p: dict, edit: bool = True) -> str:
     return "flux2-back-view" if edit else "mflux-flux2"
 
 
+def _picture_note(p: dict) -> str:
+    """The note on a given picture: the form's one note, or `image_licence_note` from the command line."""
+    return p.get("image_licence_note") or p.get("licence_note") or ""
+
+
 def _wants_back(p: dict) -> bool:
     """A back picture was given, or asked to be drawn."""
     choice = p.get("back_view") or "none"
@@ -516,7 +521,7 @@ def _back_stages(p: dict, seed: int, front: str) -> list[Stage]:
     if given:
         first = Stage("back", capability="source.import", provider="file-import", title="Back picture",
                       params={"path": given, "licence": p.get("image_licence") or "unknown",
-                              "licence_note": p.get("image_licence_note") or ""})
+                              "licence_note": _picture_note(p)})
         picture = "back:source"
     else:
         first = Stage("back", capability="image.draw-back", provider=_painter(p), title="Draw the back",
@@ -544,7 +549,7 @@ def _wants_sides(p: dict) -> bool:
 def _side_stages(p: dict, seed: int, front: str) -> tuple[list[Stage], dict]:
     """The side pictures, cut out, and how they are wired into the source stage. Without a left
     picture the engine's left view is the right one mirrored."""
-    licence = {"licence": p.get("image_licence") or "unknown", "licence_note": p.get("image_licence_note") or ""}
+    licence = {"licence": p.get("image_licence") or "unknown", "licence_note": _picture_note(p)}
     stages: list[Stage] = []
     inputs: dict = {}
     for side, name in (("right", "right_image"), ("left", "left_image")):
@@ -658,7 +663,7 @@ def _prop3d_stages(p: dict) -> list[Stage]:
     elif source == "image":
         stages.append(Stage("reference", capability="source.import", provider="file-import", title="Reference picture",
                             params={"path": _required(p, "image", "a picture"), "licence": p.get("image_licence") or "unknown",
-                                    "licence_note": p.get("image_licence_note") or ""}))
+                                    "licence_note": _picture_note(p)}))
         brushed, front_picture = _brush_stages(p, seed, "front", "reference:source")
         stages += brushed
         src_inputs = {"image": front_picture}
@@ -780,9 +785,9 @@ PROP_3D = Pipeline(
         ParamSpec("path", "GLB file", "file", None, show_when={"source": ["import"]}),
         ParamSpec("licence", "File's licence", "choice", "unknown",
                   ["unknown", "not-applicable", "commercial-clear", "conditional", "non-commercial"],
-                  help="what you know about the file's rights; 'commercial-clear' is recorded as your declaration",
+                  help="what you know about the file's rights; recorded as your declaration, not as verified",
                   show_when={"source": ["import"]}),
-        ParamSpec("licence_note", "Licence note", "text", None, show_when={"source": ["import"]}),
+        ParamSpec("licence_note", "Licence note", "text", None, show_when={"source": ["image", "import"]}),
         ParamSpec("upright", "Stand it upright", "choice", "auto", ["auto", "yes", "no"],
                   help="auto: models made from a picture are straightened, your own files are not",
                   show_when={"source": ["image", "import"]}),
@@ -826,8 +831,6 @@ PROP_3D_FROM_BRIEF = Pipeline(
         ParamSpec("image_width", "Concept width (px)", "number", 512),
         ParamSpec("image_height", "Concept height (px)", "number", 512),
         ParamSpec("image_steps", "Concept steps", "number", None, help="empty: 4 for FLUX, 8 for Qwen-Image"),
-        ParamSpec("image_licence", "Concept image's licence", "choice", "commercial-clear",
-                  ["unknown", "not-applicable", "commercial-clear", "conditional", "non-commercial"]),
         ParamSpec("upright", "Stand it upright", "choice", "auto", ["auto", "yes", "no"],
                   help="auto: the generated model is straightened"),
         ParamSpec("target_height_m", "Height (m)", "number", 1.0, help="scaled to this; leave empty to keep"),
@@ -1049,7 +1052,7 @@ CHARACTER_3D = Pipeline(
                   show_when={"source": ["import"]}),
         ParamSpec("licence", "File's licence", "choice", "unknown",
                   ["unknown", "not-applicable", "commercial-clear", "conditional", "non-commercial"],
-                  help="what you know about the file's rights; 'commercial-clear' is recorded as your declaration"),
+                  help="what you know about the file's rights; recorded as your declaration, not as verified"),
         ParamSpec("licence_note", "Licence note", "text", None),
         ParamSpec("seed", "Seed", "number", 1),
         ParamSpec("target_height_m", "Height (m)", "number", 1.8, help="scaled to this; leave empty to keep"),
@@ -1238,6 +1241,7 @@ PROP_SHEET_3D = Pipeline(
         ParamSpec("licence", "File's licence", "choice", "unknown",
                   ["unknown", "not-applicable", "commercial-clear", "conditional", "non-commercial"],
                   show_when={"source": ["import"]}),
+        ParamSpec("licence_note", "Licence note", "text", None),
         ParamSpec("seed", "Seed", "number", 1),
         ParamSpec("target_height_m", "Height of the tallest (m)", "number", 1.0, help="the others keep their relative size"),
         ParamSpec("max_triangles", "Triangles per prop", "number", 5000),
@@ -1539,6 +1543,7 @@ SPRITE_2D = Pipeline(
         ParamSpec("image", "Picture", "file", None, show_when={"source": ["import"]}),
         ParamSpec("image_licence", "Picture's licence", "choice", "unknown", _PICTURE_LICENCES,
                   show_when={"source": ["import"]}),
+        ParamSpec("licence_note", "Licence note", "text", None, show_when={"source": ["import"]}),
         ParamSpec("background", "Background", "choice", "transparent", ["transparent", "keep"],
                   help="keep: for full pictures such as cards and backgrounds"),
         ParamSpec("split", "Split into separate sprites", "choice", "no", ["no", "yes"],

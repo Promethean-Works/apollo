@@ -31,7 +31,9 @@ The pipeline is the only place with asset logic, so the web app, the assistant, 
 CI all do the same thing.
 
 A **run** is a detached `tools.lib.runjob` process with `record.json`, `log` and `exit` under
-`<data dir>/studio/runs/<id>/`, so it outlives the server. Heavy runs (asset run and resume,
+`<data dir>/studio/runs/<id>/`, so it outlives the server. An asset run that something else
+ended (reboot, crash, kill) is marked `lost` and queued once more as `asset resume`, unless it was
+allowed to use a remote provider. Heavy runs (asset run and resume,
 benchmarks, engine validation) start one at a time. The template's in-memory jobs are not used for
 this.
 

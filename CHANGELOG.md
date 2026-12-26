@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased: interrupted runs
+
+### Added
+- An asset run cut off by a reboot, crash or kill is queued again and continues from its last
+  finished stage. Once only, and never a run allowed to use a remote provider.
+
+### Fixed
+- After a reboot, a run whose process id was reused showed as running for ever and held the queue.
+
 ## Unreleased: progress of pipeline runs
 
 ### Added

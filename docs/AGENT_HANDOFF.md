@@ -5,6 +5,16 @@ use old paths (`backend/`, `app/`, `lib/server/`).
 
 **Start here: `docs/PLAN_NEXT.md`** (what is next, the owner's rules, open decisions).
 
+## 2026-12-26: interrupted runs (branch `feat/recover-jobs`)
+
+- How it works: ARCHITECTURE, the paragraph on runs (`studio/runs.py`, `tools/lib/runjob.py`).
+- Verified on macOS arm64: server pytest and ruff, pipeline tests, and a real procedural crate run
+  killed with SIGKILL and with SIGTERM, then finished by a new process.
+- Not verified: a real reboot, Windows, Linux, the VS Code `subProcess` setting. No web code changed.
+- Not done: benchmark and validate runs are not queued again; the engine's version lock still trusts
+  a pid, so a reused one can make a resume fail.
+- Open: the owner allows Redis, if a job library is wanted.
+
 ## 2026-12-25 (latest): progress of pipeline runs (branch `feat/job-progress`)
 
 - Worktree: `../worktrees/apollo-job-progress`. How it works: PIPELINES "Progress and time estimates".

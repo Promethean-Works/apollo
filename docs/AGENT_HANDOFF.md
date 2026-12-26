@@ -5,17 +5,23 @@ use old paths (`backend/`, `app/`, `lib/server/`).
 
 **Start here: `docs/PLAN_NEXT.md`** (what is next, the owner's rules, open decisions).
 
-## 2026-12-25 (latest): music and sound effects (branch `feat/audio`)
+## 2026-12-25 (latest): progress of pipeline runs (branch `feat/job-progress`)
 
-- Worktree `../worktrees/apollo-audio`. `PIPELINES.md` §2n describes what was built.
-- Verified on macOS arm64 (16 GB): pipeline and server tests, ruff, web lint/typecheck/build, ACE-Step
-  generation from the existing `~/ACE-Step-1.5` checkout, the player and music form in Chrome.
-- Not run: the ACE-Step install from a fresh machine, song planning, lyrics, the `sfx` description
-  form in a browser, a package in Godot or Unity, Windows, Linux.
-- MOSS-SoundEffect (owner's choice) is installed on this Mac and ran once through `sfx`: 14 minutes for
-  one 5 s sound at 100 steps. Not tried: fewer steps, several variations, the install button in the app.
-- Next: MCP tools for audio (a full-control token already reaches the pipelines through the REST
-  routes; not tried).
+- Worktree: `../worktrees/apollo-job-progress`. How it works: PIPELINES "Progress and time estimates".
+- Verified on macOS arm64: pipeline and server tests, ruff, web lint/i18n/typecheck/build, and one
+  real Pixal3D prop run watched in the browser. FLUX step output was checked on saved log formats only.
+  Not tried: Windows, Linux, TRELLIS.2.
+- Three real runs of the same barrel picture: the mesh stage took 36, 29 and 30 min against about 7 usual.
+  Its high-resolution shape steps took 816, 822 and 850 s, so the object is most likely heavy for the
+  engine; memory (16 GB Mac, swap high in all) may explain the slower texture steps of the first.
+- The estimate is therefore weak for mesh generation: past times cannot tell a light object from a heavy
+  one. The "at least" floor from the engine's own time never exceeded the true remainder in the second
+  and third runs, and was often well short of it.
+- In the first two runs the bar, filled by time, stopped for about 20 min. It now follows the engine's
+  parts and steps. In the third run it never went back and stood still for 156 s at most; it ran up to
+  about 13 points ahead of the time actually spent early on and 8 behind near the end. That run was
+  checked through the API's data, not on screen.
+- Not done: a wait estimate for queued runs; step output from Pixel Match and the Blender scripts.
 
 ## 2026-12-25: full control over MCP (branch `feat/mcp-full-control`)
 
@@ -25,7 +31,7 @@ use old paths (`backend/`, `app/`, `lib/server/`).
 - Not verified: a real agent program as the client; the new checkbox in a browser.
 - Not done: the chat's external agents still get a read-only token.
 
-## 2026-12-25: feature parity, phases 1 to 4 (merged as apollo#6)
+## 2026-12-25: feature parity, phases 1 to 4 (branch `feat/feature-parity`)
 
 - Plan and status: `docs/FEATURE_PARITY.md`. Worktree: `../worktrees/apollo-feature-parity`.
 - Engine for this Mac: `~/apollo/engines/pixal3d.cpp` (built by `tools.core.pixal3d_setup`; the

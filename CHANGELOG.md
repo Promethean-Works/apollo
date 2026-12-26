@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased: progress of pipeline runs
+
+### Added
+- A running pipeline shows the stage it is on, the engine's or sampler's step, and about how long is
+  left, from how long the same stages took before. Both the Runs list and the run page show it.
+
+### Fixed
+- Pipeline runs showed no progress at all, and the run page had no progress bar.
+
 ## Unreleased: website fixes, 2026-12-26
 
 ### Fixed

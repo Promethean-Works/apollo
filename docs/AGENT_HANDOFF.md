@@ -11,14 +11,16 @@ use old paths (`backend/`, `app/`, `lib/server/`).
 - Verified on macOS arm64: pipeline and server tests, ruff, web lint/i18n/typecheck/build, and one
   real Pixal3D prop run watched in the browser. FLUX step output was checked on saved log formats only.
   Not tried: Windows, Linux, TRELLIS.2.
-- Two real runs of the same barrel picture: the mesh stage took 36 and 29 min against about 7 usual.
-  Its high-resolution shape steps took 816 and 822 s both times, so the object is most likely heavy for
-  the engine; memory (16 GB Mac, swap high in both) may explain the faster texture steps of the second.
+- Three real runs of the same barrel picture: the mesh stage took 36, 29 and 30 min against about 7 usual.
+  Its high-resolution shape steps took 816, 822 and 850 s, so the object is most likely heavy for the
+  engine; memory (16 GB Mac, swap high in all) may explain the slower texture steps of the first.
 - The estimate is therefore weak for mesh generation: past times cannot tell a light object from a heavy
   one. The "at least" floor from the engine's own time never exceeded the true remainder in the second
-  run (35 samples), and still fell well short of it.
-- In both runs the bar, filled by time, stopped for about 20 min. It now follows the engine's parts and
-  steps; that change is checked by tests and a replay of the second run's log, not by a third run.
+  and third runs, and was often well short of it.
+- In the first two runs the bar, filled by time, stopped for about 20 min. It now follows the engine's
+  parts and steps. In the third run it never went back and stood still for 156 s at most; it ran up to
+  about 13 points ahead of the time actually spent early on and 8 behind near the end. That run was
+  checked through the API's data, not on screen.
 - Not done: a wait estimate for queued runs; step output from Pixel Match and the Blender scripts.
 
 ## 2026-12-25: full control over MCP (branch `feat/mcp-full-control`)

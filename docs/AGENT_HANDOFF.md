@@ -5,6 +5,20 @@ use old paths (`backend/`, `app/`, `lib/server/`).
 
 **Start here: `docs/PLAN_NEXT.md`** (what is next, the owner's rules, open decisions).
 
+## 2026-12-26: parity finished, AssetFurnace removed (branch `feat/finish-parity`)
+
+- Worktree: `../worktrees/apollo-finish-parity`. What was and was not ported:
+  `FEATURE_PARITY.md` "Finished"; how it works: PIPELINES §2o and §2p. Licence limits are now
+  warnings the user approves (`AGENTS.md` rule 4, ADR 0004).
+- Verified on macOS arm64: pipeline and server tests, ruff, web lint/typecheck/build; a barrel run
+  with quads, baked levels, web copies and a Godot check; a SkinTokens rig with walk, then moved
+  joints; the pinned gltfpack; headless Blender helpers on Blender 5.3; an add-on installed and run
+  as a prop; the add-on and approval screens in headless Chromium.
+- Not verified: any weights of Stable Fast 3D, Hunyuan3D, Qwen-Image or FLUX.2 on stable-diffusion.cpp;
+  live Blender helpers; Windows, Linux, NVIDIA, AMD.
+- `~/assetfurnace` was deleted on 2026-12-26 with the owner's approval. Apollo had no links into it;
+  its model files were hard links and stay. Upstream: github.com/Bingeljell/image-to-3dlab, `019edc4`.
+
 ## 2026-12-26: Models & tools page (branch `feat/models-and-tools`)
 
 - "Providers" is now "Models & tools" at `/tools/`; `/providers/` forwards in the browser. Tabs:
@@ -72,7 +86,7 @@ use old paths (`backend/`, `app/`, `lib/server/`).
 
 - Plan and status: `docs/FEATURE_PARITY.md`. Worktree: `../worktrees/apollo-feature-parity`.
 - Engine for this Mac: `~/apollo/engines/pixal3d.cpp` (built by `tools.core.pixal3d_setup`; the
-  weights are hard links to AssetFurnace's, so deleting `~/assetfurnace` keeps them).
+  weights were hard links to AssetFurnace's, and stayed when it was deleted).
 - Verified on macOS arm64: pipeline and server tests, ruff, a real Pixal3D run.
 - Not verified: web checks (no web code changed), setup from a fresh download, Windows, Linux.
 - Phases 1-3 are committed (not pushed). Phase 4 started: Pixel Match. See `docs/FEATURE_PARITY.md`.
@@ -534,8 +548,6 @@ a `python -m tools provider install <id>` job (live log on its job page), implem
 ## Useful facts
 
 - Reference machine: Apple M1 Pro, 16 GB, macOS 27.3, Python 3.15.3, Node 26.14.
-- Pixal3D via AssetFurnace: `~/assetfurnace/.venv/bin/python ~/assetfurnace/scripts/pixal3d_generate.py  <out.glb> --seed N`;
-  a recorded run took 511 s here (`~/assetfurnace/test_character.provenance.json`).
 - Godot 4.7.2 exits 0 on failed imports: check logs and files.
 - Asset library: `APOLLO_LIBRARY`, else `<source_assets>/library` (`~/apollo/source-assets/library`). Use a scratch
   `APOLLO_LIBRARY` for tests so nothing lands in the game's folder.

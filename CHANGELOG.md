@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased: project folders and publishing
+
+### Added
+- A project is a folder: open it from the header. Every version is kept in `<folder>/apollo/`.
+- **Publish** on an asset puts its package in `<folder>/assets/<type>/<name>/`, or another folder
+  chosen in Settings → Projects. Only files Apollo wrote and nobody changed are replaced.
+- Each browser tab has its own project. Another library's assets can be copied into a project.
+
+### Changed
+- `PUT /api/studio/projects/{name}` is replaced by `POST /api/studio/projects/open`.
+- "Copy package" left the Export tab; `asset export` still does it from the command line.
+
 ## Unreleased: Models & tools page
 
 ### Changed

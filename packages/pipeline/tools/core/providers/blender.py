@@ -299,5 +299,7 @@ class BlenderScript(_Blender):
             # The script's own error is what whoever wrote it needs, not Blender's exit code.
             why = script_error(e.tail)
             raise RuntimeError(f"the script failed: {why}" if why else str(e)) from None
+        finally:
+            (ctx.work_dir / "live.glb").unlink(missing_ok=True)   # only for watching the run
         return StageOutput({"mesh": out, "report": ctx.work_dir / "blender-report.json"},
                            kinds={"mesh": "mesh.glb", "report": "report.json"}, metadata=report, licences=licences)

@@ -3619,6 +3619,95 @@
         }
       }
     },
+    "/api/studio/assets/{asset_id}/versions/{version}/phone": {
+      "post": {
+        "tags": [
+          "studio"
+        ],
+        "summary": "Share With Phone",
+        "description": "A link and QR code to see this version in AR on a phone on the same network.",
+        "operationId": "share_with_phone_api_studio_assets__asset_id__versions__version__phone_post",
+        "parameters": [
+          {
+            "name": "asset_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Asset Id"
+            }
+          },
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Version"
+            }
+          },
+          {
+            "name": "project",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The project's name. Without it, the one opened last.",
+              "title": "Project"
+            },
+            "description": "The project's name. Without it, the one opened last."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Share With Phone Api Studio Assets  Asset Id  Versions  Version  Phone Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-mcp": false
+      }
+    },
+    "/api/studio/phone": {
+      "delete": {
+        "tags": [
+          "studio"
+        ],
+        "summary": "Stop Phone Share",
+        "description": "Forget the phone link and close its port.",
+        "operationId": "stop_phone_share_api_studio_phone_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "x-mcp": false
+      }
+    },
     "/api/studio/assets/{asset_id}/versions/{version}/output": {
       "get": {
         "tags": [
@@ -4069,6 +4158,230 @@
                   "type": "object",
                   "additionalProperties": true,
                   "title": "Response Import Model File Api Studio Project Models Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/studio/market": {
+      "get": {
+        "tags": [
+          "studio"
+        ],
+        "summary": "Market State",
+        "description": "Sketchfab and Poly Pizza: whether each has a key. Never the key.",
+        "operationId": "market_state_api_studio_market_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {},
+                  "type": "array",
+                  "title": "Response Market State Api Studio Market Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/studio/market/{source}/key": {
+      "put": {
+        "tags": [
+          "studio"
+        ],
+        "summary": "Put Market Key",
+        "description": "Keep or (when empty) forget the key for one marketplace.",
+        "operationId": "put_market_key_api_studio_market__source__key_put",
+        "parameters": [
+          {
+            "name": "source",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Source"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarketKeyIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {},
+                  "title": "Response Put Market Key Api Studio Market  Source  Key Put"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-mcp": false
+      }
+    },
+    "/api/studio/market/{source}/search": {
+      "get": {
+        "tags": [
+          "studio"
+        ],
+        "summary": "Search Market",
+        "operationId": "search_market_api_studio_market__source__search_get",
+        "parameters": [
+          {
+            "name": "source",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Source"
+            }
+          },
+          {
+            "name": "query",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Query"
+            }
+          },
+          {
+            "name": "project",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The project's name. Without it, the one opened last.",
+              "title": "Project"
+            },
+            "description": "The project's name. Without it, the one opened last."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {},
+                  "title": "Response Search Market Api Studio Market  Source  Search Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/studio/market/{source}/models": {
+      "post": {
+        "tags": [
+          "studio"
+        ],
+        "summary": "Add Market Model",
+        "description": "Make an asset from a marketplace model. A person approves the download on its page.",
+        "operationId": "add_market_model_api_studio_market__source__models_post",
+        "parameters": [
+          {
+            "name": "source",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Source"
+            }
+          },
+          {
+            "name": "project",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The project's name. Without it, the one opened last.",
+              "title": "Project"
+            },
+            "description": "The project's name. Without it, the one opened last."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarketModelIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Add Market Model Api Studio Market  Source  Models Post"
                 }
               }
             }
@@ -7546,6 +7859,47 @@
           "text"
         ],
         "title": "JobProgress"
+      },
+      "MarketKeyIn": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Key"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key"
+        ],
+        "title": "MarketKeyIn"
+      },
+      "MarketModelIn": {
+        "properties": {
+          "model_id": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Model Id"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "category": {
+            "type": "string",
+            "title": "Category",
+            "default": "prop"
+          }
+        },
+        "type": "object",
+        "required": [
+          "model_id",
+          "name"
+        ],
+        "title": "MarketModelIn"
       },
       "MessageIn": {
         "properties": {

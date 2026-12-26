@@ -119,14 +119,23 @@ script (also rigged characters), skills for any agent, review renders, UV, print
 checks, GLB/FBX/USDZ/STL/3MF downloads, flattening and the fit test, LODs, a compressed web copy, finishes, duplicates as
 variations, photo projection, Poly Haven textures and models, adding project files.
 
+Added after the first port (branch `feat/kiln-phone-market`):
+
+| Kiln | In Apollo | How far it is proven |
+|---|---|---|
+| Blender live view | `common.live()` in a change script shows the model on the asset's page | a real run showed three states |
+| AR on a phone by QR code | "View on a phone": a second server on the local network, one link, 15 minutes | page and files fetched on this computer, QR codes read by Apple's detector. **No phone tried.** No finish picker |
+| Sketchfab and Poly Pizza | "From a marketplace", `search_market`, `get_market_model`; a person approves each download | Sketchfab search and listing are live. **No download with a key; Poly Pizza never called** |
+| AI generation through HuggingFace | remote providers `hf-flux` (FLUX.1-schnell) and `hf-trellis` (TRELLIS), opted in per run | FLUX ran live. **TRELLIS never finished**: the anonymous quota was used up |
+
+TRELLIS.2, Kiln's first choice, is not used: its Space reserves 240 s of GPU per call and an
+anonymous user has 120 s a day.
+
 Not ported:
 
 | Kiln | Why |
 |---|---|
-| AR on a phone by QR code | opens a port on the local network; needs the owner's decision |
-| Sketchfab and Poly Pizza search | need the owner's account or key |
-| AI generation through HuggingFace Spaces | remote services; Apollo has its own local providers |
-| Blender live view, Kiln Studio driving the open page | Apollo runs Blender headless |
+| Kiln Studio driving the open page | not chosen |
 | UniMate motion | non-commercial licence |
 
 Proven once (2026-12-26): a fresh Claude sub-agent, given only the MCP server, read the skills,

@@ -34,6 +34,9 @@ import { SpriteResult, spritesOf } from "@/components/studio/sprite-result"
 import { PictureBrush, canBrush } from "@/components/studio/picture-brush"
 import { SpotFix, canFix } from "@/components/studio/spot-fix"
 import { MoveJoints, canMoveJoints } from "@/components/studio/move-joints"
+import { LiveModel } from "@/components/studio/live-model"
+import { MarketListing } from "@/components/studio/market"
+import { PhonePreview } from "@/components/studio/phone-preview"
 import { assetHref, studio, useStudio, versionUrl } from "@/lib/studio/api"
 import type { AssetDetail, Note, Run, ValidationReport, VersionRecord } from "@/lib/studio/types"
 import { parseServerTime } from "@/lib/time"
@@ -225,6 +228,7 @@ function Asset({ id }: { id: string }) {
                   </CardHeader>
                   <CardContent className="grid gap-3">
                     {against && against !== version && otherRec && !otherGlb ? <Muted>{against} has no model to compare with.</Muted> : null}
+                    {rec.stages.change?.status === "running" ? <LiveModel key={version} asset={id} version={version} /> : null}
                     {glb ? <GlbView src={versionUrl(id, version, glb.path)} className="h-[calc(100vh-24rem)] min-h-80" tools compare={compare} marks={marks} onPick={draft ? pin : undefined} /> : spritesOf(rec).length ? <SpriteResult asset={id} record={rec!} /> : soundsOf(rec).length ? <SoundResult key={version} asset={id} record={rec!} /> : <div className="checker h-[40vh] rounded-lg" />}
                     {canBrush(rec) && !canRecut(rec) && status !== "running" ? <PictureBrush key={`brush-${version}`} asset={id} record={rec} onStarted={setRun} /> : null}
                     {canMakeParts(rec) && status !== "running" ? <AnimationParts key={`parts-${version}`} asset={id} record={rec} onStarted={setRun} /> : null}
@@ -232,6 +236,7 @@ function Asset({ id }: { id: string }) {
                     {canRecut(rec) && status !== "running" ? <NeckCut key={`neck-${version}`} asset={id} record={rec} onStarted={setRun} /> : null}
                     {canFix(rec) && !canRecut(rec) && status !== "running" ? <SpotFix key={version} asset={id} record={rec} onStarted={setRun} /> : null}
                     {canMoveJoints(rec) && status !== "running" ? <MoveJoints key={`joints-${version}`} asset={id} record={rec} onStarted={setRun} /> : null}
+                    {glb ? <PhonePreview key={`phone-${version}`} asset={id} version={version} /> : null}
                     {raw && glb && raw.path !== glb.path ? <Button variant="outline" size="sm" onClick={() => setOpened(file(raw.path))}>Show the raw source</Button> : null}
                   </CardContent>
                 </Card>
@@ -352,6 +357,9 @@ function Asset({ id }: { id: string }) {
                             </div>
                             {a.stage_id === "change" && rec.artifacts["script:script"] ? (
                               <ChangeScript asset={id} version={version} path={rec.artifacts["script:script"].path} textures={String(rec.params.textures ?? "")} />
+                            ) : null}
+                            {a.stage_id === "download" && rec.artifacts["listing:listing"] ? (
+                              <MarketListing asset={id} version={version} path={rec.artifacts["listing:listing"].path} />
                             ) : null}
                             {rec.artifacts[`${a.stage_id}:image`] ? (
                               // eslint-disable-next-line @next/next/no-img-element -- the picture being decided on, as it is

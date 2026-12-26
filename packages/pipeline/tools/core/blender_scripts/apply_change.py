@@ -4,6 +4,7 @@ The script is not Apollo's: a person read and approved it before this runs (ADR 
 open scene holding the model, with `bpy`, `bmesh`, `mathutils` and `common` already imported.
 """
 
+import os
 import sys
 from pathlib import Path
 
@@ -15,6 +16,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 import common  # noqa: E402
 
 a = common.args()
+common.LIVE = Path(a["output"]).with_name("live.glb")
 common.empty_scene()
 if a["input"]:
     bpy.ops.import_scene.gltf(filepath=a["input"])
@@ -32,6 +34,9 @@ def measure():
 
 before = measure() if a["input"] else None
 source = Path(a["script"]).read_text(encoding="utf-8")
+# The script is not handed the person's keys.
+for name in [n for n in os.environ if n.endswith(("_API_KEY", "_TOKEN", "_SECRET"))]:
+    del os.environ[name]
 exec(compile(source, "change.py", "exec"),
      {"__name__": "__change__", "bpy": bpy, "bmesh": bmesh, "mathutils": mathutils, "common": common,
       "TEXTURES": a.get("textures") or {}})

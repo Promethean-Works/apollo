@@ -6,7 +6,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from prometheus.studio import commands
+from prometheus.studio import commands, market_keys, phone, qr
 from prometheus.studio.pipeline import PipelineError, run_json
 from prometheus.studio.projects import Project
 from prometheus.studio.runs import RunStore
@@ -63,6 +63,9 @@ def create(project: Project, name: str, category: str, engine: str, brief: str) 
 NOTE = re.compile(r"^n\d{1,6}$")
 CHANGE_STAGE = "change"
 """The stage that runs an agent's Blender script. Only a person approves it (ADR 0008)."""
+PERSON_STAGES = (CHANGE_STAGE, "download")
+"""Gates only a person opens: running a script, and fetching a model from a marketplace."""
+MARKET_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
 
 def notes(project: Project, asset_id: str) -> list:
@@ -174,6 +177,18 @@ def convert(project: Project, asset_id: str, version: str, to: str) -> dict:
     )
 
 
+def phone_link(project: Project, asset_id: str, version: str) -> dict:
+    """A QR code to this version in AR, served on the local network for a while."""
+    glb = Path(convert(project, asset_id, version, "glb")["path"])
+    try:
+        usdz = Path(convert(project, asset_id, version, "usdz")["path"])
+    except PipelineError:
+        usdz = None  # Android still works without it
+    files = {"glb": glb} | ({"usdz": usdz} if usdz else {})
+    out = phone.SHARE.link(show(project, asset_id)["name"], files)
+    return out | {"qr": qr.svg(out["url"])}
+
+
 def reference(project: Project, asset_id: str) -> Path | None:
     check(ASSET_ID, asset_id, "asset id")
     found = sorted((project.library / asset_id).glob("reference.*"))
@@ -233,6 +248,26 @@ def import_model(runs: RunStore, project: Project, path: str, name: str, categor
     params = {"path": str(project.folder / path), "engine": record["engine"]}
     run = start_run(runs, project, record["id"], "copy-3d", params)
     return {"asset_id": record["id"], "run_id": run["id"]}
+
+
+def from_market(
+    runs: RunStore, project: Project, source: str, model_id: str, name: str, category: str
+) -> dict:
+    """An asset from a marketplace model. The run stops before the download, for a person."""
+    if source not in market_keys.MARKETS:
+        raise ValueError(f"source is one of {', '.join(market_keys.MARKETS)}")
+    params = {"source": source, "model_id": check(MARKET_ID, model_id, "model id")}
+    record = create(project, name, category, "godot", "")
+    params["engine"] = record["engine"]
+    run = start_run(runs, project, record["id"], "market-3d", params)
+    return {"asset_id": record["id"], "run_id": run["id"]}
+
+
+def search_market(data_dir: Path, project: Project, source: str, query: str) -> list:
+    if source not in market_keys.MARKETS:
+        raise ValueError(f"source is one of {', '.join(market_keys.MARKETS)}")
+    args = ["market", "search", f"--source={source}", f"--query={query[:100]}"]
+    return run_json(project, *args, env=market_keys.env(data_dir))["results"]
 
 
 def duplicate(runs: RunStore, project: Project, asset_id: str, version: str, name: str) -> dict:

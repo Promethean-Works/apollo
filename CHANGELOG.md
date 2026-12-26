@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased: live view, phone preview, marketplaces and Hugging Face
+
+### Added
+- The model appears on the asset's page while a change script runs (`common.live()`).
+- "View on a phone": a QR code to the model in AR, served on the local network while the window is
+  open, at most 15 minutes.
+- Models from Sketchfab and Poly Pizza, downloaded after a person has seen the author and licence.
+  Your keys are stored encrypted on the Models & tools page. Downloads are untried with a real key.
+- Online generation on public Hugging Face Spaces: FLUX.1-schnell pictures and TRELLIS models,
+  only on runs you opt in to. TRELLIS has not been seen to finish.
+
+### Changed
+- Only a person can opt a run in to remote services: an agent's MCP token is refused.
+- Change scripts no longer see `*_API_KEY`, `*_TOKEN` and `*_SECRET` environment variables.
+
 ## Unreleased: game studio plan
 
 - Decided: Apollo becomes a game studio for Godot, Unreal, three.js and Unity (ADR 0009). The plan

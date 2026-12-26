@@ -8,7 +8,7 @@ import shutil
 from dataclasses import replace
 from pathlib import Path
 
-from tools.core import engines, finishes, glb, joints, validation
+from tools.core import engines, finishes, glb, joints, market, outputs, validation
 from tools.core.pipeline import (AWAITING_APPROVAL, ParamSpec, Pipeline, RunState, Stage, StageFailed)
 from tools.core.licensing import LicenceRecord
 from tools.core.providers import StageContext, StageOutput
@@ -16,7 +16,7 @@ from tools.core.providers.birefnet import BirefNet
 from tools.core.providers.blender import RECIPES
 from tools.core.providers.pixel_match import PixelMatch
 from tools.core.providers.spot_fix import parse_spots
-from tools.core.storage import now, read_json, slug
+from tools.core.storage import now, read_json, slug, write_json
 
 SOURCES = {
     # source choice -> (stage capability, default provider, artifact name of the mesh, input wiring)
@@ -495,8 +495,10 @@ def _brush_stages(p: dict, seed: int, on: str, picture: str) -> tuple[list[Stage
 def _painter(p: dict, edit: bool = True) -> str:
     """The provider of the chosen picture model."""
     model = p.get("picture_model") or "flux"
-    if model not in ("flux", "qwen"):
-        raise ValueError(f"picture_model must be flux or qwen, not {model!r}")
+    if model == "hf" and not edit:
+        return "hf-flux"          # remote; redrawing views of it stays on this machine
+    if model not in ("flux", "qwen", "hf"):
+        raise ValueError(f"picture_model must be flux, qwen or hf, not {model!r}")
     if model == "qwen":
         return "qwen-views" if edit else "qwen-image"
     return "flux2-back-view" if edit else "mflux-flux2"
@@ -731,7 +733,7 @@ def _prop3d_from_brief_stages(p: dict) -> list[Stage]:
               title="Make the mesh from the cutout", inputs={"image": "cutout:image"}, marks="generated",
               approval="after"),
     ]
-    paint = _pixel_match(p, "pixal3d")
+    paint = _pixel_match(p, p.get("provider.source") or "pixal3d")
     stages += paint
     stages += _prop3d_tail_stages(p, mesh_name="mesh", start_from="pixel-match" if paint else "source", generated=True)
     return stages
@@ -774,8 +776,8 @@ PROP_3D = Pipeline(
                   ["unknown", "not-applicable", "commercial-clear", "conditional", "non-commercial"],
                   show_when={"source": ["image"]}),
         ParamSpec("provider.source", "Image-to-3D provider", "choice", "pixal3d",
-                  ["pixal3d", "trellis-cpp", "hunyuan3d", "sf3d", "meshy"],
-                  help="Pixal3D and trellis-cpp (TRELLIS.2) run on this machine; hunyuan3d (not for the EU, UK or South Korea) and sf3d (free under US$1M revenue) are off until you agree to their licences; Meshy is a remote paid service that uploads your image",
+                  ["pixal3d", "trellis-cpp", "hunyuan3d", "sf3d", "meshy", "hf-trellis"],
+                  help="Pixal3D and trellis-cpp (TRELLIS.2) run on this machine; hunyuan3d (not for the EU, UK or South Korea) and sf3d (free under US$1M revenue) are off until you agree to their licences; Meshy (paid) and hf-trellis (TRELLIS on a public Hugging Face Space) are remote and upload your image",
                   show_when={"source": ["image"]}),
         ParamSpec("addon", "Add-on", "text", None, help="the id of an installed add-on (Models & tools)",
                   show_when={"source": ["addon"]}),
@@ -825,11 +827,15 @@ PROP_3D_FROM_BRIEF = Pipeline(
     description="A prop from nothing but a brief: generate a concept image with MFLUX FLUX.2 Klein, "
                 "remove the background with BiRefNet, then build and package it through prop-3d.",
     params=[
-        ParamSpec("picture_model", "Picture model", "choice", "flux", ["flux", "qwen"],
-                  help="draws the pictures: FLUX.2 Klein, or Qwen-Image (approve its licence warning first)"),
+        ParamSpec("picture_model", "Picture model", "choice", "flux", ["flux", "qwen", "hf"],
+                  help="draws the pictures: FLUX.2 Klein, or Qwen-Image (approve its licence warning first), "
+                       "or hf: FLUX.1-schnell on a public Hugging Face Space, which is sent your brief"),
         ParamSpec("seed", "Seed", "number", 1),
         ParamSpec("image_width", "Concept width (px)", "number", 512),
         ParamSpec("image_height", "Concept height (px)", "number", 512),
+        ParamSpec("provider.source", "Image-to-3D provider", "choice", "pixal3d", ["pixal3d", "hf-trellis"],
+                  help="Pixal3D runs on this machine; hf-trellis is TRELLIS on a public Hugging Face Space, "
+                       "which is sent the picture"),
         ParamSpec("image_steps", "Concept steps", "number", None, help="empty: 4 for FLUX, 8 for Qwen-Image"),
         ParamSpec("upright", "Stand it upright", "choice", "auto", ["auto", "yes", "no"],
                   help="auto: the generated model is straightened"),
@@ -1724,7 +1730,48 @@ def _finish_stages(p: dict) -> list[Stage]:
             *engines.engine_tail_stages(engine, p, "finishes:mesh", engine_marks="engine-verified")]
 
 
+def _market_listing(state: RunState, ctx: StageContext) -> StageOutput:
+    """What is about to be downloaded, for the person to read. Nothing of the model is fetched."""
+    try:
+        listing = market.info(ctx.params["source"], ctx.params["model_id"])
+    except (OSError, ValueError) as e:
+        raise StageFailed(str(e)) from None
+    out = ctx.work_dir / "listing.json"
+    write_json(out, listing)
+    return StageOutput({"listing": out}, kinds={"listing": "data.json"}, metadata=listing)
+
+
+def _market_download(state: RunState, ctx: StageContext) -> StageOutput:
+    listing = read_json(ctx.inputs["listing"])
+    out = ctx.work_dir / "mesh.glb"
+    try:
+        model = market.download(listing["source"], listing["id"], ctx.work_dir / "files")
+        outputs.to_glb(model, out, ctx.work_dir)
+    except (OSError, ValueError) as e:
+        raise StageFailed(str(e)) from None
+    finally:
+        shutil.rmtree(ctx.work_dir / "files", ignore_errors=True)
+    return StageOutput({"mesh": out}, kinds={"mesh": "mesh.glb"}, licences=[market.licence(listing)])
+
+
+def _market_stages(p: dict) -> list[Stage]:
+    params = {"source": _required(p, "source", "sketchfab or polypizza"),
+              "model_id": _required(p, "model_id", "a model's id, from a search")}
+    engine = engines.get(p.get("engine") or "godot")
+    return [Stage("listing", builtin=_market_listing, title="Read the listing", params=params),
+            # "before": the person sees the name, author, licence and size, then decides.
+            Stage("download", builtin=_market_download, title="Download the model", approval="before",
+                  inputs={"listing": "listing:listing"}, marks="generated"),
+            *engines.engine_tail_stages(engine, p, "download:mesh", engine_marks="engine-verified")]
+
+
 _ENGINE = ParamSpec("engine", "Engine", "choice", "godot", ["godot", "unreal", "unity", "generic"])
+MARKET_3D = Pipeline(
+    id="market-3d", title="Model from Sketchfab or Poly Pizza", category="prop",
+    description="Download a model from a marketplace, after you have seen who made it and its licence.",
+    params=[ParamSpec("source", "Marketplace", "choice", "sketchfab", list(market.SOURCES), required=True),
+            ParamSpec("model_id", "Model id", "text", None, required=True), _ENGINE],
+    build=_market_stages, main_artifact="download:mesh")
 COPY_3D = Pipeline(
     id="copy-3d", title="Bring in a model", category="prop",
     description="An existing .glb, or a copy of another asset's version, as it is.",
@@ -1745,7 +1792,7 @@ from tools.core.audio_pipelines import MUSIC, SFX  # noqa: E402
 PIPELINES: dict[str, Pipeline] = {p.id: p for p in (PROP_3D, PROP_3D_FROM_BRIEF, PROP_SHEET_3D, CHARACTER_3D,
                                                     SPRITE_2D, MUSIC, SFX,
                                                     CHANGE_3D, CREATE_3D,
-                                                    COPY_3D, FINISHES_3D)}
+                                                    COPY_3D, FINISHES_3D, MARKET_3D)}
 
 
 def get(pipeline_id: str) -> Pipeline:

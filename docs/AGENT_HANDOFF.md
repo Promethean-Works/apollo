@@ -5,6 +5,18 @@ use old paths (`backend/`, `app/`, `lib/server/`).
 
 **Start here: `docs/PLAN_NEXT.md`** (what is next, the owner's rules, open decisions).
 
+## 2026-12-26: live view, phone, marketplaces, Hugging Face (branch `feat/kiln-phone-market`)
+
+- Stacked on `feat/kiln-full-parity`. What is proven and what is not: the table in
+  `docs/KILN_PARITY.md`. Chosen by the owner from the list of what was left.
+- Code: `tools/core/{market,gradio}.py`, `providers/huggingface.py`, pipeline `market-3d`,
+  `studio/{phone,qr,market_keys}.py`.
+- Seen in Chrome: marketplace search, the download approval card, the phone dialog (port closed
+  with it), the key cards. Over the running server: the whole marketplace approval path up to the
+  download, live views during a run, the phone page and files.
+- Not verified: a phone, a marketplace download, a finished TRELLIS run, the live view as drawn on
+  screen, Windows and Linux.
+
 ## 2026-12-26: game studio plan (branch `docs/game-studio`)
 
 - ADR 0009 and `docs/GAME_STUDIO.md`; nothing built. Unreal and Fab facts come from reading the

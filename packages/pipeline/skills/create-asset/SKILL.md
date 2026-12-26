@@ -40,11 +40,20 @@ web app, Apollo runs it and saves a version. **You cannot approve it.** Never sa
 9. `show_asset(asset_id)`, `view_model(asset_id, version)`, then use the review-asset skill.
 10. To fix something, use the change-asset skill (`change_model`).
 
+## An existing model instead
+
+When a ready-made model would do, look before building: `search_market` (Sketchfab, or Poly Pizza
+with the person's key), then `get_market_model`. The person sees the author and licence and approves
+the download; tell them the licence, and say so if it is non-commercial or unknown. Online AI
+generation (FLUX and TRELLIS on Hugging Face) is the person's own choice on the asset's New version
+form: you cannot start it.
+
 ## Script contract
 - `bpy`, `bmesh`, `mathutils` and `common` are already imported. The scene is **empty**.
 - Build round things with `bpy.ops.mesh.primitive_cylinder_add` / `primitive_torus_add`
   (`bmesh.ops` has no torus). A new spline has one point: `spline.bezier_points.add(count)`.
 - Metres. **Z is up**, front is -Y. The model stands on Z = 0, centred on X = 0, Y = 0.
+- `common.live()` after each big step shows the model on the asset's page while the script runs.
 - Helpers: `common.mesh_objects()`, `common.join(objs)`, `common.bounds(objs)` (returns lo, hi),
   `common.select_only(objs)`, `common.apply_transforms(objs)`, `common.ensure_uvs(obj)`,
   `common.origin_to_base(obj)` (**one object only**: join first, or it stacks the parts),

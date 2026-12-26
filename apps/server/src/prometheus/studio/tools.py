@@ -335,6 +335,43 @@ def search_polyhaven(ctx: RunContext[ToolContext], query: str, type: str = "text
         raise _refused(exc) from None
 
 
+def search_market(ctx: RunContext[ToolContext], query: str, source: str = "sketchfab") -> list:
+    """Downloadable models on sketchfab.com or poly.pizza, with author and declared licence.
+    Poly Pizza needs the person's key, set on the Models & tools page.
+
+    Args:
+        query: Words, like "wooden barrel".
+        source: sketchfab or polypizza.
+    """
+    try:
+        return assets.search_market(ctx.deps.data_dir, _project(ctx), source, query)
+    except (ValueError, PipelineError) as exc:
+        raise _refused(exc) from None
+
+
+def get_market_model(
+    ctx: RunContext[ToolContext], source: str, model_id: str, name: str, category: str = "prop"
+) -> dict:
+    """Ask to bring a marketplace model in as a new asset. A person sees its author, licence and
+    size on the asset's page and approves the download: you cannot approve it. Tell them the
+    licence; do not pick a non-commercial model for a commercial game without saying so.
+
+    Args:
+        source: sketchfab or polypizza.
+        model_id: A result's id from search_market.
+        name: The new asset's name.
+        category: The asset's category.
+    """
+    try:
+        out = assets.from_market(
+            RunStore(ctx.deps.data_dir), _project(ctx), source, model_id, name, category
+        )
+    except (ValueError, PipelineError) as exc:
+        raise _refused(exc) from None
+    _record(ctx, "studio.asset.create", out["asset_id"])
+    return out | {"next": "A person approves the download on the asset's page."}
+
+
 def reply_to_note(ctx: RunContext[ToolContext], asset_id: str, note_id: str, text: str) -> dict:
     """Answer on a note's thread, for example with a question or what was changed.
 
@@ -382,6 +419,7 @@ def create_model(
     apply_transforms, ensure_uvs, origin_to_base, material(name, rgb, roughness, metallic))
     already imported. Metres, z up, origin at the
     base. The model is exported for you. Do not read or write other files or use the network.
+    In a long script call common.live() after each big step: the asset's page then shows the model.
 
     Args:
         asset_id: From create_asset or list_assets.
@@ -416,7 +454,7 @@ def change_model(
     Only change the
     scene: the model is exported for you. The model's origin is at its base and z is up, in metres:
     keep it so. Do not read or write other files or use the network. A rigged model must keep its
-    bones and animations.
+    bones and animations. In a long script, common.live() after a step shows it on the page.
 
     Args:
         asset_id: From list_assets.
@@ -560,11 +598,13 @@ TOOLS = (
     Tool(check_model),
     Tool(list_project_models),
     Tool(search_polyhaven),
+    Tool(search_market),
     *(
         Tool(f, requires_approval=True, metadata=PROPOSES)
         for f in (
             create_asset,
             create_model,
+            get_market_model,
             change_model,
             add_note,
             reply_to_note,

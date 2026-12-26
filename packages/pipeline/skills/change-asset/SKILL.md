@@ -39,6 +39,7 @@ version. **You cannot approve it.** You do not drive Blender.
 
 ## Script contract
 - `bpy`, `bmesh`, `mathutils`, `common` are imported. The scene holds **only this model**.
+- In a long script, `common.live()` after a step shows the model on the asset's page as it runs.
 - **Never look up an object or material by a guessed name.** Use `common.mesh_objects()` and
   choose by position, size or material. To learn names, print them in a script and `read_script_log`.
 - Metres, Z up, origin at the base. Keep it so.

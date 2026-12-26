@@ -257,6 +257,7 @@ def test_tools_that_change_things_need_approval_and_work(app, admin: TestClient)
     proposing = {
         "create_asset",
         "create_model",
+        "get_market_model",
         "change_model",
         "add_note",
         "reply_to_note",
@@ -408,6 +409,43 @@ def test_a_token_cannot_approve_a_change_script(admin: TestClient) -> None:
     res = rpc(admin, secret, "tools/call", name="decide_gate", arguments=arguments)
     result = res.json()["result"]
     assert result["isError"] and "in the web app" in result["content"][0]["text"]
+
+
+def test_marketplace_keys_are_a_persons_and_never_come_back(app, admin: TestClient) -> None:
+    from prometheus.studio import market_keys
+
+    saved = admin.put("/api/studio/market/polypizza/key", json={"key": "test-key-123"})
+    assert saved.status_code == 200, saved.text
+    assert "test-key-123" not in saved.text + admin.get("/api/studio/market").text
+    assert {r["source"]: r["key"] for r in saved.json()}["polypizza"] == "apollo"
+    data_dir = app.state.settings.data_dir
+    assert market_keys.env(data_dir) == {"POLYPIZZA_API_KEY": "test-key-123"}
+    assert b"test-key-123" not in (data_dir / "studio" / "market-keys").read_bytes()
+    assert admin.put("/api/studio/market/polypizza/key", json={"key": "a b"}).status_code == 400
+    # A token is an agent's: it is offered no way to set a key, and cannot approve a download.
+    secret = token(admin, full_control=True)
+    assert not {n for n in names(admin, secret) if "market_key" in n}
+    body = {"version": "v0001", "stage": "download", "approve": True}
+    arguments = {"asset_id": new_asset(admin), "body": body}
+    res = rpc(admin, secret, "tools/call", name="decide_gate", arguments=arguments)
+    result = res.json()["result"]
+    assert result["isError"] and "in the web app" in result["content"][0]["text"]
+    # Nor can it send anything to a remote service: that opt-in is a person's.
+    run = {"pipeline": "prop-3d", "params": {}, "allow_remote": True}
+    arguments = {"asset_id": arguments["asset_id"], "body": run}
+    res = rpc(admin, secret, "tools/call", name="run_asset", arguments=arguments)
+    result = res.json()["result"]
+    assert result["isError"] and "opts in" in result["content"][0]["text"], result
+    values = {"id": arguments["asset_id"], "allow_remote": True}
+    body = {"command": ["asset", "run"], "values": values}
+    res = rpc(admin, secret, "tools/call", name="start_command", arguments={"body": body})
+    result = res.json()["result"]
+    assert result["isError"] and "opts in" in result["content"][0]["text"], result
+    admin.put("/api/studio/market/polypizza/key", json={"key": ""})
+    assert market_keys.env(data_dir) == {}
+    # A model search is only of a marketplace, not of the other service with a key.
+    res = admin.get("/api/studio/market/huggingface/search", params={"query": "barrel"})
+    assert res.status_code == 400, res.text
 
 
 def test_a_refused_change_says_why_to_the_model(app, admin: TestClient) -> None:

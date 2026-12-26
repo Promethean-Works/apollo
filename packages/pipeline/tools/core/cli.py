@@ -14,7 +14,7 @@ import shutil
 import sys
 from pathlib import Path
 
-from tools.core import addons, blender_helpers, notes, optin, outputs, polyhaven, publish, roblox
+from tools.core import addons, blender_helpers, market, notes, optin, outputs, polyhaven, publish, roblox
 from tools.core.storage import read_json, write_json
 
 
@@ -68,6 +68,11 @@ def add_parsers(subparsers) -> None:
     phs.add_argument("--query", required=True)
     phs.add_argument("--type", default="textures", choices=("textures", "models", "hdris"))
     phs.add_argument("--json", action="store_true")
+    mk = subparsers.add_parser("market", help="Models on Sketchfab and Poly Pizza")
+    mks = mk.add_subparsers(dest="market_cmd", required=True).add_parser("search", help="Search downloadable models")
+    mks.add_argument("--source", default="sketchfab", choices=market.SOURCES)
+    mks.add_argument("--query", required=True)
+    mks.add_argument("--json", action="store_true")
     bh = subparsers.add_parser("blender-helpers", help="Scripts for working on a model in Blender by hand")
     bh.add_argument("--json", action="store_true")
 
@@ -366,6 +371,15 @@ def _handle(args: argparse.Namespace) -> int:
             _print({"ok": False, "error": str(e)}, args.json, f"✗ {e}")
             return 1
         _print({"results": results}, args.json, "\n".join(f"{r['id']:<32} {r['name']}" for r in results) or "Nothing.")
+        return 0
+    if args.domain == "market":
+        try:
+            results = market.search(args.source, args.query)
+        except (OSError, ValueError) as e:
+            _print({"ok": False, "error": str(e)}, args.json, f"✗ {e}")
+            return 1
+        _print({"results": results}, args.json,
+               "\n".join(f"{r['id']:<34} {r['licence']:<14} {r['name']}" for r in results) or "Nothing.")
         return 0
     if args.domain == "blender-helpers":
         found = blender_helpers.catalog()

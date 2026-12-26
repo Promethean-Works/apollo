@@ -68,6 +68,15 @@ def _blender(script: str, args: list, work: Path, ok: tuple[int, ...] = (0,)) ->
     return log.read_text(encoding="utf-8", errors="replace")
 
 
+def to_png(picture: Path, out: Path, work: Path) -> None:
+    _blender(str(Path(__file__).parent / "blender_scripts" / "to_png.py"), [picture, out], work)
+
+
+def to_glb(model: Path, out: Path, work: Path) -> None:
+    """A downloaded glTF or GLB as one GLB, through Blender."""
+    _blender(str(Path(__file__).parent / "blender_scripts" / "to_glb.py"), [model, out], work)
+
+
 def _studio_light(work: Path) -> Path:
     """One of the lights Blender ships. Blender says where: the program found may be a launcher."""
     log = work / "where.log"

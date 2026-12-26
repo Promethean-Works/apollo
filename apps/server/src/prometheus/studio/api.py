@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field
 
 from prometheus import audit
 from prometheus.auth.deps import AdminUser, DbSession, require_admin
-from prometheus.studio import assets, commands, connected, files, models
+from prometheus.studio import assets, commands, connected, files, market_keys, models, phone
 from prometheus.studio import projects as project_store
 from prometheus.studio.pipeline import PipelineError, run_json
 from prometheus.studio.projects import Project, ProjectStore
@@ -249,10 +249,18 @@ def delete_asset(asset_id: str, project: Active, me: AdminUser, db: DbSession, r
     audit.record(db, me.user.username, "studio.asset.delete", asset_id)
 
 
+def _person_opts_in(me: AdminUser) -> None:
+    """Sending prompts or pictures to a remote service, maybe a paid one, is a person's choice."""
+    if not me.session.token_hash:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "A person opts in to remote services")
+
+
 @router.post("/assets/{asset_id}/run")
 def run_asset(
     asset_id: str, body: RunIn, project: Active, runs: Runs, me: AdminUser, db: DbSession
 ) -> dict:
+    if body.allow_remote:
+        _person_opts_in(me)
     run = assets.start_run(
         runs, project, asset_id, body.pipeline, body.params, body.from_version, body.allow_remote
     )
@@ -272,9 +280,10 @@ def decide_gate(
 ) -> dict:
     """Record the decision. Approving the last waiting gate carries the run on (`run`)."""
     # A call with an MCP token has no browser session. It may reject a script, never approve one.
-    if body.approve and body.stage == assets.CHANGE_STAGE and not me.session.token_hash:
+    if body.approve and body.stage in assets.PERSON_STAGES and not me.session.token_hash:
         raise HTTPException(
-            status.HTTP_403_FORBIDDEN, "A person approves a change script, in the web app"
+            status.HTTP_403_FORBIDDEN,
+            "A person approves a change script or a download, in the web app",
         )
     out = assets.decide(project, asset_id, body.version, body.stage, body.approve, body.note)
     action = "studio.gate.approve" if body.approve else "studio.gate.reject"
@@ -391,6 +400,25 @@ def convert_version(
     return out | {"name": Path(out["path"]).name}
 
 
+# Opens a port on the local network: only a person does, never an agent.
+@router.post("/assets/{asset_id}/versions/{version}/phone", openapi_extra={"x-mcp": False})
+def share_with_phone(
+    asset_id: str, version: str, project: Active, me: AdminUser, db: DbSession
+) -> dict:
+    """A link and QR code to see this version in AR on a phone on the same network."""
+    if not me.session.token_hash:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "A person shares with a phone")
+    out = assets.phone_link(project, asset_id, version)
+    audit.record(db, me.user.username, "studio.phone.share", f"{asset_id}/{version}")
+    return out
+
+
+@router.delete("/phone", status_code=status.HTTP_204_NO_CONTENT, openapi_extra={"x-mcp": False})
+def stop_phone_share(me: AdminUser) -> None:
+    """Forget the phone link and close its port."""
+    phone.SHARE.stop()
+
+
 @router.get("/assets/{asset_id}/versions/{version}/output")
 def output_file(asset_id: str, version: str, path: str, project: Active) -> FileResponse:
     found = assets.made_file(project, asset_id, version, "outputs", path)
@@ -441,6 +469,51 @@ def import_model_file(
     body: ModelImportIn, project: Active, runs: Runs, me: AdminUser, db: DbSession
 ) -> dict:
     out = assets.import_model(runs, project, body.path, body.name.strip(), body.category)
+    audit.record(db, me.user.username, "studio.asset.create", out["asset_id"])
+    return out
+
+
+class MarketKeyIn(BaseModel):
+    key: str = Field(max_length=500)
+
+
+class MarketModelIn(BaseModel):
+    model_id: str = Field(min_length=1, max_length=64)
+    name: str = Field(min_length=1, max_length=200)
+    category: str = "prop"
+
+
+@router.get("/market")
+def market_state(runs: Runs) -> list:
+    """Sketchfab and Poly Pizza: whether each has a key. Never the key."""
+    return market_keys.state(runs.data_dir)
+
+
+# A person's key: typed by them in the web app, never set by an agent.
+@router.put("/market/{source}/key", openapi_extra={"x-mcp": False})
+def put_market_key(
+    source: str, body: MarketKeyIn, runs: Runs, me: AdminUser, db: DbSession
+) -> list:
+    """Keep or (when empty) forget the key for one marketplace."""
+    if not me.session.token_hash:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "A person enters keys, in the web app")
+    market_keys.save(runs.data_dir, source, body.key)
+    audit.record(db, me.user.username, "studio.market.key", source[:40])
+    return market_keys.state(runs.data_dir)
+
+
+@router.get("/market/{source}/search")
+def search_market(source: str, query: str, project: Active, runs: Runs) -> list:
+    return assets.search_market(runs.data_dir, project, source, query)
+
+
+@router.post("/market/{source}/models")
+def add_market_model(
+    source: str, body: MarketModelIn, project: Active, runs: Runs, me: AdminUser, db: DbSession
+) -> dict:
+    """Make an asset from a marketplace model. A person approves the download on its page."""
+    name = body.name.strip()
+    out = assets.from_market(runs, project, source, body.model_id, name, body.category)
     audit.record(db, me.user.username, "studio.asset.create", out["asset_id"])
     return out
 
@@ -691,6 +764,8 @@ def get_commands(project: Active, refresh: bool = False) -> dict:
 def start_command(
     body: CommandIn, project: Active, runs: Runs, me: AdminUser, db: DbSession
 ) -> dict:
+    if body.values.get("allow_remote"):
+        _person_opts_in(me)
     run = assets.start_command(runs, project, body.command, body.values)
     audit.record(db, me.user.username, "studio.command.run", run["title"][:200])
     return run

@@ -125,6 +125,18 @@ def material(name, color, roughness=0.6, metallic=0.0):
     return mat
 
 
+LIVE = None
+"""Where `live()` writes; set by the script that runs an agent's change."""
+
+
+def live() -> None:
+    """Show the scene as it is now on the asset's page. Call it after a step worth watching."""
+    if LIVE:
+        partial = LIVE.with_name("live.part.glb")
+        bpy.ops.export_scene.gltf(filepath=str(partial), export_format="GLB", export_yup=True)
+        partial.replace(LIVE)    # the page never reads half a file
+
+
 def export_glb(path, texture_format: str = "keep") -> None:
     options = {"export_image_format": "WEBP", "export_image_quality": 85} if texture_format == "webp" else {}
     bpy.ops.export_scene.gltf(filepath=str(path), export_format="GLB", export_apply=True, export_yup=True, **options)

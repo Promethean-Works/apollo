@@ -1,9 +1,51 @@
 # Changelog
 
+## Unreleased: live view, phone preview, marketplaces and Hugging Face
+
+### Added
+- The model appears on the asset's page while a change script runs (`common.live()`).
+- "View on a phone": a QR code to the model in AR, served on the local network while the window is
+  open, at most 15 minutes.
+- Models from Sketchfab and Poly Pizza, downloaded after a person has seen the author and licence.
+  Your keys are stored encrypted on the Models & tools page. Downloads are untried with a real key.
+- Online generation on public Hugging Face Spaces: FLUX.1-schnell pictures and TRELLIS models,
+  only on runs you opt in to. TRELLIS has not been seen to finish.
+
+### Changed
+- Only a person can opt a run in to remote services: an agent's MCP token is refused.
+- Change scripts no longer see `*_API_KEY`, `*_TOKEN` and `*_SECRET` environment variables.
+
 ## Unreleased: game studio plan
 
 - Decided: Apollo becomes a game studio for Godot, Unreal, three.js and Unity (ADR 0009). The plan
   is `docs/GAME_STUDIO.md`. Documentation only.
+
+## Unreleased: the rest of blender-kiln
+
+### Added
+- Skills for any agent (create, change, review, finish an asset), read with `list_skills` and
+  `read_skill`.
+- A new model from a script a person approves (`create-3d`). Changes now work on rigged characters.
+- Poly Haven CC0 textures and models, downloaded only after the script is approved.
+- Checks on a version: renders, UVs, printing, comparison with a reference picture.
+- Downloads: GLB, FBX, USDZ, STL, 3MF, a flattened STL, a printer fit test, LODs and a compressed web copy.
+- Colour finishes with a switcher in the viewer, duplicates, photo projection.
+- Screenshots on notes, and models already in the project folder can become assets.
+- Assistant tools for all of the above; over MCP, pictures and the reason for a refusal come back.
+
+- A script that does not parse is refused when it is submitted, and the approval card names what
+  will be downloaded.
+
+### Changed
+- MCP: a chat's own agent and full-control tokens may use tools that only queue work for a person
+  or write inside the library. Where a tool and a REST route share a name, the tool is given.
+
+## Unreleased: feedback for change scripts
+
+### Fixed
+- A failed change script reports its own Python error, not only Blender's exit code.
+- `list_notes` gives `last_error`, and `change_model` tells the agent why it was refused.
+- The agent is told not to look objects up by name, and where the axis and origin are.
 
 ## Unreleased: the change loop
 

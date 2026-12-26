@@ -5,11 +5,57 @@ use old paths (`backend/`, `app/`, `lib/server/`).
 
 **Start here: `docs/PLAN_NEXT.md`** (what is next, the owner's rules, open decisions).
 
+## 2026-12-26: live view, phone, marketplaces, Hugging Face (branch `feat/kiln-phone-market`)
+
+- Stacked on `feat/kiln-full-parity`. What is proven and what is not: the table in
+  `docs/KILN_PARITY.md`. Chosen by the owner from the list of what was left.
+- Code: `tools/core/{market,gradio}.py`, `providers/huggingface.py`, pipeline `market-3d`,
+  `studio/{phone,qr,market_keys}.py`.
+- Seen in Chrome: marketplace search, the download approval card, the phone dialog (port closed
+  with it), the key cards. Over the running server: the whole marketplace approval path up to the
+  download, live views during a run, the phone page and files.
+- Not verified: a phone, a marketplace download, a finished TRELLIS run, the live view as drawn on
+  screen, Windows and Linux.
+
 ## 2026-12-26: game studio plan (branch `docs/game-studio`)
 
 - ADR 0009 and `docs/GAME_STUDIO.md`; nothing built. Unreal and Fab facts come from reading the
   UE 5.9 files and web pages: no editor was started.
 - Not read (refused): the Unreal EULA and Fab's current terms.
+
+## 2026-12-26: the rest of blender-kiln (branch `feat/kiln-full-parity`, on `fix/change-feedback`)
+
+- `tools/kiln/` (scripts copied from blender-kiln 3.0.0), `tools/core/{outputs,finishes,polyhaven,
+  threemf}.py`, `packages/pipeline/skills/`. The list of what is and is not ported is in
+  `docs/KILN_PARITY.md`.
+- Verified on macOS arm64 with Blender 5.3: pipeline and server tests, ruff, web lint, i18n,
+  typecheck and build; in Chrome: import from the project, pinned note with screenshot, renders,
+  UV and print checks, STL and FBX downloads, a finish and its switcher; a script over MCP that
+  listed and read skills, created a model, was refused approval, and got the renders after a
+  person approved.
+- Real agent: Apollo's assistant with `qwen3:8b` created an asset and queued a model script, but
+  did not read the skills and made up texture ids. Scripts that do not parse are now refused.
+- A fresh Claude sub-agent, with only the MCP server (a small script as its client), followed the
+  skills through create, review and one change. Its findings are fixed (script log, the second gate,
+  error reasons, manifest size, lineage, view order); the fixes were not run past an agent again.
+- omp 19.8.14 with `kilo/kilo-auto/free` and its own MCP client (full-control token) built a
+  bucket: read the skills, fixed two Blender errors from the script log, made one change, approved
+  nothing. The model could not see images. Its findings are fixed.
+- Not verified: Claude Code, Codex or opencode as the harness, a Poly Haven download, the Duplicate, photo
+  projection, LODs and web copy buttons in the browser, FBX/USDZ in the programs they are for, a
+  printed part, Windows and Linux.
+
+## 2026-12-26: first real agent on the change loop (branch `fix/change-feedback`)
+
+- Apollo's assistant with `qwen3:8b` on Ollama (macOS, 16 GB), one note ("30% taller, keep the
+  width"), three tries. It called `list_notes` and `change_model` by itself each time and **never
+  produced a working change**: it looked objects up by a guessed name, asked for a version that
+  does not exist, then picked the failed one. The first script failed in Blender; the other two
+  calls never ran a script.
+- Fixed from it: the script's error reaches the person and the agent. Not seen with a real model:
+  whether one corrects itself from that error.
+- Not tried: a larger local model, a hosted model, outside agents. External ACP agents in Apollo's
+  chat get only the read tools, so they cannot call `change_model` there.
 
 ## 2026-12-26: the change loop (branch `feat/change-loop`)
 

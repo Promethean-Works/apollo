@@ -25,6 +25,9 @@ Reviewing changes nothing. To fix what you find, use the change-asset skill.
    "Looks good" is not a review: say what you checked.
 7. Fix blocking defects (change-asset), then review the new version again.
 
+If your model cannot see images, run the checks, say plainly that nobody has looked at the
+model, and ask the person to. Do not call it reviewed.
+
 ## What to look for
 - **Size** matches the brief, in metres. It stands on the ground, origin at the base.
 - **Silhouette** reads at once from the front and at three quarters.

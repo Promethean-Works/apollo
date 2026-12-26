@@ -82,8 +82,11 @@ def apply_transforms(objs) -> None:
 
 
 def ensure_uvs(obj) -> bool:
-    """Smart-project UVs if the mesh has none. Returns True when it made them."""
-    if obj.data.uv_layers:
+    """Smart-project UVs if the mesh has none. Returns True when it made them.
+
+    Joining parts with and without UVs leaves a layer of zeros, which counts as none."""
+    layer = obj.data.uv_layers.active
+    if layer and any(tuple(loop.uv) != (0.0, 0.0) for loop in layer.data):
         return False
     select_only([obj])
     bpy.ops.object.mode_set(mode="EDIT")

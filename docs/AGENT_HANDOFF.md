@@ -20,7 +20,10 @@ use old paths (`backend/`, `app/`, `lib/server/`).
 - A fresh Claude sub-agent, with only the MCP server (a small script as its client), followed the
   skills through create, review and one change. Its findings are fixed (script log, the second gate,
   error reasons, manifest size, lineage, view order); the fixes were not run past an agent again.
-- Not verified: another harness with its own MCP client, a Poly Haven download, the Duplicate, photo
+- omp 19.8.14 with `kilo/kilo-auto/free` and its own MCP client (full-control token) built a
+  bucket: read the skills, fixed two Blender errors from the script log, made one change, approved
+  nothing. The model could not see images. Its findings are fixed.
+- Not verified: Claude Code, Codex or opencode as the harness, a Poly Haven download, the Duplicate, photo
   projection, LODs and web copy buttons in the browser, FBX/USDZ in the programs they are for, a
   printed part, Windows and Linux.
 

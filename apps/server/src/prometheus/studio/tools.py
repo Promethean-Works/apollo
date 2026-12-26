@@ -57,7 +57,13 @@ def show_asset(ctx: RunContext[ToolContext], asset_id: str, version: str | None 
         version: Like v0001. Leave out for the asset's overview.
     """
     try:
-        return _without_scripts(assets.show(_project(ctx), asset_id, version))
+        out = _without_scripts(assets.show(_project(ctx), asset_id, version))
+        if version is None and out.get("latest"):
+            # The overview alone would not say what the newest version waits for.
+            latest = assets.show(_project(ctx), asset_id, out["latest"])
+            out["latest_status"] = latest.get("status")
+            out["latest_approvals"] = latest.get("approvals")
+        return out
     except (ValueError, PipelineError) as exc:
         raise _refused(exc) from None
 
@@ -257,7 +263,8 @@ def view_model(ctx: RunContext[ToolContext], asset_id: str, version: str) -> lis
     """See a version: front, side, back, three-quarter and close-up views, once in its materials
     and once in plain clay for judging the shape. Each picture reads: top row front,
     three-quarter left, three-quarter right; bottom row right side, back left, close-up of the
-    top. The underside is in none of them.
+    top. The underside is in none of them. If you cannot see images, say that you have not
+    looked, and ask the person to.
 
     Args:
         asset_id: From list_assets.

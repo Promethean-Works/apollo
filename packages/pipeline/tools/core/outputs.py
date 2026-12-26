@@ -94,7 +94,13 @@ def check(library: Library, asset_id: str, version: str, kind: str, process: str
     if kind == "views":
         _blender("review_sheet.py", [model, "--out", work / "views.png", "--res", "500"], work)
     elif kind == "uv":
-        _blender("uv_check.py", [model, "--json", work / "uv.json"], work, ok=(0, 3))
+        (work / "uv.json").unlink(missing_ok=True)
+        try:
+            _blender("uv_check.py", [model, "--json", work / "uv.json"], work)
+        except ValueError:
+            # It exits 1 for a failing model as well as for an error: the report tells them apart.
+            if not (work / "uv.json").is_file():
+                raise
         report = read_json(work / "uv.json")
     elif kind == "print":
         if process not in ("fdm", "resin"):

@@ -42,6 +42,8 @@ web app, Apollo runs it and saves a version. **You cannot approve it.** Never sa
 
 ## Script contract
 - `bpy`, `bmesh`, `mathutils` and `common` are already imported. The scene is **empty**.
+- Build round things with `bpy.ops.mesh.primitive_cylinder_add` / `primitive_torus_add`
+  (`bmesh.ops` has no torus). A new spline has one point: `spline.bezier_points.add(count)`.
 - Metres. **Z is up**, front is -Y. The model stands on Z = 0, centred on X = 0, Y = 0.
 - Helpers: `common.mesh_objects()`, `common.join(objs)`, `common.bounds(objs)` (returns lo, hi),
   `common.select_only(objs)`, `common.apply_transforms(objs)`, `common.ensure_uvs(obj)`,

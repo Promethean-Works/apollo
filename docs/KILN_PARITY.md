@@ -132,5 +132,5 @@ Not ported:
 Proven once (2026-12-26): a fresh Claude sub-agent, given only the MCP server, read the skills,
 built a crate, reviewed the renders, fixed the lid and left every approval to the person. A script
 read and approved them in its place. `qwen3:8b` on Ollama called the create tools but did not read
-the skills and invented texture ids. Not proven: Claude Code, Codex, opencode or any other harness
-with its own MCP client, and a Poly Haven download.
+the skills and invented texture ids. Not proven: Claude Code, Codex and opencode, and a Poly Haven
+download. omp (`kilo/kilo-auto/free`, its own MCP client) also built a model from the skills.

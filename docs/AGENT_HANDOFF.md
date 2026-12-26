@@ -18,6 +18,13 @@ use old paths (`backend/`, `app/`, `lib/server/`).
   or Godot.
 - Decided by the owner: keep this runner, no Redis or job library.
 
+## 2026-12-26: pipeline interpreter (branch `fix/pipeline-python`)
+
+- The server runs the pipeline with its own Python, not `python3` from `PATH`, and logs why a studio
+  request was refused.
+- Verified on macOS arm64: ruff, server pytest, both failing commands with `/usr/bin` first on `PATH`.
+- Not confirmed: that Apple's Python 3.9 caused the 400s the owner saw; their server's log did not say.
+
 ## 2026-12-25 (latest): progress of pipeline runs (branch `feat/job-progress`)
 
 - Worktree: `../worktrees/apollo-job-progress`. How it works: PIPELINES "Progress and time estimates".

@@ -58,6 +58,13 @@ class Approval(unittest.TestCase):
                     self.assertIn(needed.id, warned)
                     self.assertIsNotNone(components.get(needed.id))
 
+    def test_the_warning_has_a_row_on_machines_that_cannot_install(self):
+        with mock.patch("tools.core.sf3d_setup.platform_name", return_value=None):
+            component = components._sf3d()
+        self.assertTrue(component.terms)
+        self.assertFalse(component.installable)
+        self.assertIn("Apple Silicon", component.hint)
+
 
 if __name__ == "__main__":
     unittest.main()

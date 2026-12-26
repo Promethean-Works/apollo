@@ -83,6 +83,7 @@ class HunyuanTests(unittest.TestCase):
         ctx = mock.Mock(inputs={"image": str(picture)}, work_dir=self.root, params={"seed": 7}, log=self.root / "log",
                         timeout_s=60, cancelled=lambda: False)
         with mock.patch("tools.core.hunyuan_setup.missing", return_value=[]), \
+                mock.patch("tools.core.hunyuan_setup.linux", return_value=False), \
                 mock.patch("tools.core.procs.run", side_effect=fake):
             out = Hunyuan3D().run(ctx)
         self.assertEqual(len(calls), 2)
@@ -90,6 +91,26 @@ class HunyuanTests(unittest.TestCase):
         self.assertEqual(calls[1][1]["PAINT_MESH"], str(self.root.resolve() / "shape.obj"))
         self.assertEqual(calls[1][1]["HF_HUB_OFFLINE"], "1")
         self.assertEqual(out.metadata["opted_in"]["country"], "US")
+
+    def test_on_linux_it_runs_tencents_own_code_offline(self):
+        optin.accept("hunyuan3d", "US")
+        picture = self.root / "cut.png"
+        picture.write_bytes(b"\x89PNG\r\n\x1a\n" + bytes(4) + b"IHDR" + bytes(9) + b"\x06" + bytes(8))
+        calls = []
+
+        def fake(argv, log, **kw):
+            calls.append((argv, kw["env"]))
+            Path(argv[3]).write_bytes(b"glb")
+
+        ctx = mock.Mock(inputs={"image": str(picture)}, work_dir=self.root, params={"seed": 7}, log=self.root / "log",
+                        timeout_s=60, cancelled=lambda: False)
+        with mock.patch("tools.core.hunyuan_setup.missing", return_value=[]), \
+                mock.patch("tools.core.hunyuan_setup.linux", return_value=True), \
+                mock.patch("tools.core.procs.run", side_effect=fake):
+            out = Hunyuan3D().run(ctx)
+        self.assertEqual(calls[0][0][1].name, "generate_official.py")
+        self.assertEqual(calls[0][1]["HF_HUB_OFFLINE"], "1")
+        self.assertEqual(out.model, "Hunyuan3D-2.1")
 
     def test_a_picture_without_a_cutout_is_refused(self):
         optin.accept("hunyuan3d", "US")

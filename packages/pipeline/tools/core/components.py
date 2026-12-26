@@ -189,20 +189,20 @@ def _hunyuan() -> Component:
                      terms=optin.HUNYUAN3D.terms, agreed=agreed["country"] if agreed else "")
 
 
-def _sf3d() -> list[Component]:
-    """Offered on a Mac and on Linux with an AMD card, where Apollo sets it up."""
-    if sys.platform != "darwin" and sf3d.platform_name() is None:
-        return []
+def _sf3d() -> Component:
+    """Listed everywhere, so its warning can be approved; installed only where Apollo can set it up."""
+    supported = sf3d.platform_name() is not None
     agreed = optin.accepted("sf3d")
     left = sf3d.missing()
     folder = sf3d.engine_dir()
-    return [Component("sf3d", "Stable Fast 3D", "model", "a quicker, rougher image-to-3D model",
+    return Component("sf3d", "Stable Fast 3D", "model", "a quicker, rougher image-to-3D model",
                       "Stability AI Community License", optin.SF3D.licence_url, sf3d.DOWNLOAD_GB,
                       not left and bool(agreed), str(folder), _used(folder), ["git", "uv"], ", ".join(left),
-                      installable=bool(agreed) and bool(left), removable=sf3d.ready_marker().is_file(),
-                      hint="The weights are in the Hugging Face cache, which other programs share: remove them "
-                           "there." if agreed else "Off. Agree to the licence before installing.",
-                      terms=optin.SF3D.terms, agreed=agreed["country"] if agreed else "")]
+                      installable=supported and bool(agreed) and bool(left), removable=sf3d.ready_marker().is_file(),
+                     hint="Apollo sets it up on Apple Silicon and on Linux with an AMD card." if not supported else
+                          "The weights are in the Hugging Face cache, which other programs share: remove them there."
+                          if agreed else "Off. Agree to the licence before installing.",
+                     terms=optin.SF3D.terms, agreed=agreed["country"] if agreed else "")
 
 
 def _esrgan() -> Component:
@@ -348,7 +348,7 @@ def _warned(listed: list[Component]) -> list[Component]:
 
 
 def catalog() -> list[Component]:
-    listed = [*_engine_models(), _hunyuan(), *_sf3d(), *_hub_models(), *_sdcpp(), _qwen(), _acestep(), _moss(), _esrgan(), _skintokens(), *_tools(), _gltfpack(), _kiln(),
+    listed = [*_engine_models(), _hunyuan(), _sf3d(), *_hub_models(), *_sdcpp(), _qwen(), _acestep(), _moss(), _esrgan(), _skintokens(), *_tools(), _gltfpack(), _kiln(),
             _python_env(), _python()]
     return [*listed, *_warned(listed)]
 

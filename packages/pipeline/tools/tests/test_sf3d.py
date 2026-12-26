@@ -40,8 +40,8 @@ class Sf3dTest(unittest.TestCase):
     def test_it_is_listed_with_its_terms_on_a_mac(self):
         with mock.patch.object(components.sys, "platform", "darwin"):
             found = components._sf3d()
-        self.assertTrue(found[0].terms)
-        self.assertFalse(found[0].installable)
+        self.assertTrue(found.terms)
+        self.assertFalse(found.installable)
 
 
 if __name__ == "__main__":

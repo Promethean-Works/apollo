@@ -5,6 +5,19 @@ use old paths (`backend/`, `app/`, `lib/server/`).
 
 **Start here: `docs/PLAN_NEXT.md`** (what is next, the owner's rules, open decisions).
 
+## 2026-12-26: interrupted runs (branch `feat/recover-jobs`)
+
+- How it works: ARCHITECTURE, the paragraph on runs (`studio/runs.py`, `tools/lib/runjob.py`).
+- Verified on macOS arm64: server pytest and ruff, pipeline tests, and a real procedural crate run
+  killed with SIGKILL and with SIGTERM, then finished by a new process.
+- Not verified: a real reboot, Windows, Linux, the VS Code `subProcess` setting. No web code changed.
+- Not done: benchmark and validate runs are not queued again.
+- The version lock is an operating-system lock (`tools/core/storage.py`). A run started by older
+  code holds none, so let runs finish before updating.
+- Tried in Docker Compose: a restart mid-run queued the run again. The image has no FFmpeg, Blender
+  or Godot.
+- Decided by the owner: keep this runner, no Redis or job library.
+
 ## 2026-12-26: pipeline interpreter (branch `fix/pipeline-python`)
 
 - The server runs the pipeline with its own Python, not `python3` from `PATH`, and logs why a studio

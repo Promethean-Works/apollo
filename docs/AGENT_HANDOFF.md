@@ -5,6 +5,22 @@ use old paths (`backend/`, `app/`, `lib/server/`).
 
 **Start here: `docs/PLAN_NEXT.md`** (what is next, the owner's rules, open decisions).
 
+## 2026-12-26: the change loop (branch `feat/change-loop`)
+
+- `tools/core/notes.py` (a note's state is read from the versions made for it), pipeline `change-3d`,
+  `blender_scripts/apply_change.py`, `components/studio/change-notes.tsx`.
+- The script gate is the stage id `change`: `api.decide_gate` and `commands.build_args` keep tokens
+  and the command runner from approving it. An agent with its own shell on the server is not held
+  back by either.
+- Verified on macOS arm64, Blender 5.3: pipeline and server tests, ruff, web lint, i18n, typecheck,
+  build; a procedural barrel changed from the command line and, in Chrome, pin, script card,
+  approval, before and after.
+- Not verified: a model writing the script (assistant or outside agent), Windows, Linux, a model
+  that was imported or generated.
+- Open: screenshots on notes, rigged characters, prop sheets. The disclosure counts every change
+  script as AI, whoever wrote it. A script's licence record is Blender's: one that brought in
+  outside files would not be noticed.
+
 ## 2026-12-26: asset workspace (branch `feat/asset-workspace`, on top of apollo#19)
 
 - `lib/studio/three-view.ts` (scene, shading, views) and `components/studio/glb-view.tsx`. The Draco

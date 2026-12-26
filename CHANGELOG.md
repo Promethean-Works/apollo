@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased: the change loop
+
+### Added
+- Notes on an asset: write what is wrong and pin it on the model; replies, done, dropped, reopen.
+- `change-3d`: a Blender script changes a prop as a new version. A person reads and approves the
+  script first; an MCP token and the command runner cannot.
+- "Before and after" on a changed note.
+- Assistant tools `list_notes`, `reply_to_note` and `change_model`; `asset note` on the command line.
+
+### Security
+- An approved change script runs in Blender with the rights of Apollo's account. Nothing contains it.
+
 ## Unreleased: asset workspace
 
 ### Added

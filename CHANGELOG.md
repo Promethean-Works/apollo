@@ -9,6 +9,29 @@
 ### Fixed
 - Pipeline runs showed no progress at all, and the run page had no progress bar.
 
+## Unreleased: website fixes, 2026-12-26
+
+### Fixed
+- The site's placeholder screenshots are real captures, and its social preview image exists.
+- The docs page no longer scrolls sideways on a phone.
+
+## Unreleased: music and sound effects
+
+### Added
+- `music` pipeline: from a description (ACE-Step 1.5, local) or a file; trimmed, looped on whole
+  bars, set to a loudness, exported as WAV and OGG.
+- `sfx` pipeline: a built-in synthesiser (nine kinds of interface and retro sounds, no download) or a
+  file; trimmed, levelled, exported.
+- Sound effects from a description with MOSS-SoundEffect v2.0 (Apple Silicon; about 6.9 GB from
+  Models and dependencies). Slow on a 16 GB M1 Pro: 14 minutes a sound at 100 steps.
+- ACE-Step 1.5 on Models and dependencies (pinned source and weights, about 11.5 GB).
+- The asset page plays sounds, and repeats a music loop without the browser's gap.
+- MP3 and FLAC can be imported.
+
+### Changed
+- `ace-step` now runs ACE-Step's own Python; the old provider called a program ACE-Step does not have.
+- `ffmpeg-audio` now edits the audio (it only measured and copied).
+
 ## Unreleased: full control over MCP, 2026-12-25
 
 ### Added

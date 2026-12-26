@@ -41,10 +41,10 @@ def command(prompt: str, seed: int, steps: int, out: Path, reference: Path | Non
     env = default_ai_env()
     chosen = engine(edit=reference is not None, model=model)
     if chosen is None and model == "qwen":
-        raise RuntimeError("Qwen-Image is not installed: install it from Models and dependencies")
+        raise RuntimeError("Qwen-Image is not installed: install it from Models & tools")
     if chosen is None:
         raise RuntimeError("no picture engine: install MFLUX (Apple Silicon) or FLUX.2 Klein for "
-                           "stable-diffusion.cpp from Models and dependencies")
+                           "stable-diffusion.cpp from Models & tools")
     if chosen == "mflux":
         argv = [mflux_bin(_MFLUX[reference is not None])]
         if reference is not None:

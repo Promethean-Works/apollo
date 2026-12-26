@@ -51,7 +51,7 @@ def _words(value: str) -> list[str]:
 
 def build_args(command: dict, values: dict[str, str | bool]) -> list[str]:
     if command["path"] in PERSON_ONLY:
-        raise CommandError("A person does this on the Models and dependencies page")
+        raise CommandError("A person does this on the Models & tools page")
     positional: list[str] = []
     optional: list[str] = []
     for opt in command["options"]:

@@ -11,7 +11,7 @@ Output goes into a commercial game sold in the EU. Code, weights and outputs car
 - Classifications ordered `not-applicable < commercial-clear < conditional < unknown < non-commercial < territory-restricted`; an artifact takes the worst of its components and parents.
 - `commercial-clear` requires a source and a verification date. User declarations on import are at best `conditional`.
 - A blocking record is a warning, not a refusal (owner, 2026-12-26): the provider is `unsupported` until
-  the Apollo user approves the warning on Models and dependencies, then runs like any other. The approval
+  the Apollo user approves the warning on Models & tools, then runs like any other. The approval
   records who was warned from which country, and whether that country is outside the licence. Its output
   keeps the classification. Agents cannot approve: the route is not an MCP tool.
 

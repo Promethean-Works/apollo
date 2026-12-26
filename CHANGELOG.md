@@ -6,8 +6,8 @@
 - "Reduce by" (`cleanup`): rebuild a model with baked textures on purpose, or as quads (QuadriFlow).
 - Lower levels of detail get their own textures, with the relief they lost in a normal map
   (`lod_bake`, on by default; levels made before looked different).
-- Compressed `.web.glb` copies with gltfpack (`web_copy`; install gltfpack from Models and
-  dependencies).
+- Compressed `.web.glb` copies with gltfpack (`web_copy`; install gltfpack from Models
+  & tools).
 - "Move joints" on a rigged character: shift joints, and the motions play again as a new version
   (`joint_version`, `joints`). The mesh and skin weights are unchanged.
 - FLUX.2 Klein through stable-diffusion.cpp, for drawing pictures without MLX (Windows, Linux).
@@ -18,8 +18,8 @@
   warning. **Never run with its weights.**
 - Hunyuan3D 2.1 on Linux with an NVIDIA or AMD card, and Stable Fast 3D on AMD. **Never built or run:
   no such machine here.**
-- Add-ons: tools from someone else's repository, pinned to a commit, installed on Models and
-  dependencies after you read the plan, and used from a 3D prop (`source=addon`).
+- Add-ons: tools from someone else's repository, pinned to a commit, installed on Models
+  & tools after you read the plan, and used from a 3D prop (`source=addon`).
 - The Blender helper scripts, listed by `python -m tools blender-helpers` and `GET /blender-helpers`.
 
 ### Changed
@@ -31,8 +31,16 @@
   command runner (which agents can use) now refuses both.
 
 ### Removed
-- The AssetFurnace card under Connected apps, and a check of AssetFurnace's provenance files that
+- The AssetFurnace card under the Apps tab, and a check of AssetFurnace's provenance files that
   nothing called.
+
+## Unreleased: Models & tools page
+
+### Changed
+- "Providers" is now **Models & tools** at `/tools/` (`/providers/` forwards there), with the tabs
+  Engines, Downloads and Apps.
+- Apps lists only what you start or open: Kiln Studio, Unreal Editor and NgenSprite.
+  Blender, FLUX.2 klein, ACE-Step, KILN, PAGAN and SEGAN were repeats of entries under Engines.
 
 ## Unreleased: rights of imported files
 

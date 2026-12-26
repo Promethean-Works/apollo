@@ -28,7 +28,7 @@ _REQUIREMENTS = Requirements(
 
 def _detect() -> ProviderStatus:
     if klein.engine(model="qwen") is None:
-        return ProviderStatus(False, missing=["install Qwen-Image from Models and dependencies"])
+        return ProviderStatus(False, missing=["install Qwen-Image from Models & tools"])
     exe = str(sdcpp_setup.binary())
     return ProviderStatus(True, sdcpp_setup.TAG, exe, message=f"Qwen-Image ready ({exe})")
 
@@ -41,7 +41,7 @@ class QwenImage(MfluxFlux2):
     model, model_name, default_steps, default_size = "qwen", "Qwen-Image-2.1", 8, 768
     requirements = _REQUIREMENTS
     licences = _LICENCES
-    install_hint = "Approve its licence, then install it from Models and dependencies"
+    install_hint = "Approve its licence, then install it from Models & tools"
 
     def detect(self) -> ProviderStatus:
         return _detect()

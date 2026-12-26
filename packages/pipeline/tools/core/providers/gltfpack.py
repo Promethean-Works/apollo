@@ -33,7 +33,7 @@ class Gltfpack(Provider):
     name = "gltfpack compression"
     kind = "local-process"
     homepage = "https://github.com/zeux/meshoptimizer"
-    install_hint = "Install gltfpack from Models and dependencies"
+    install_hint = "Install gltfpack from Models & tools"
     capabilities = [Capability("mesh.compress", "Compressed copies of finished models, for the web",
                                inputs={"mesh": "mesh.glb"}, outputs={"mesh": "mesh.glb", "report": "report.json"})]
     requirements = Requirements(min_memory_gb=2, disk_gb=1, evidence="a few seconds per model on CPU")

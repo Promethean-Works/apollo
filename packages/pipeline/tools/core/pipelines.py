@@ -777,7 +777,7 @@ PROP_3D = Pipeline(
                   ["pixal3d", "trellis-cpp", "hunyuan3d", "sf3d", "meshy"],
                   help="Pixal3D and trellis-cpp (TRELLIS.2) run on this machine; hunyuan3d (not for the EU, UK or South Korea) and sf3d (free under US$1M revenue) are off until you agree to their licences; Meshy is a remote paid service that uploads your image",
                   show_when={"source": ["image"]}),
-        ParamSpec("addon", "Add-on", "text", None, help="the id of an installed add-on (Models and dependencies)",
+        ParamSpec("addon", "Add-on", "text", None, help="the id of an installed add-on (Models & tools)",
                   show_when={"source": ["addon"]}),
         ParamSpec("addon_tool", "Its tool", "text", None, show_when={"source": ["addon"]}),
         ParamSpec("addon_inputs", "Tool inputs", "textarea", None, help="one name=value per line",
@@ -1553,7 +1553,7 @@ SPRITE_2D = Pipeline(
                        "ask for pixel art in your description"),
         ParamSpec("redraw", "Redraw as pixel art (model)", "choice", "no", ["no", "yes"], show_when={"style": ["pixel"]},
                   help="a model repaints the picture, smooth or not, on an exact pixel grid; needs XPixel "
-                       "(Models and dependencies) and Apple Silicon"),
+                       "(Models & tools > Downloads) and Apple Silicon"),
         ParamSpec("pixel_canvas", "Pixel canvas", "choice", "64", ["32", "64", "96", "128"],
                   show_when={"style": ["pixel"], "redraw": ["yes"]},
                   help="real pixels along the picture's longest side; the subject fills part of it"),

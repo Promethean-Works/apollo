@@ -60,7 +60,7 @@ class MfluxFlux2(Provider):
         if chosen is None:
             return ProviderStatus(False, missing=[
                 f"MFLUX CLI not found at {mflux_bin()}; install mflux into ~/.venv/mlx315/bin, or install "
-                "FLUX.2 Klein for stable-diffusion.cpp from Models and dependencies"])
+                "FLUX.2 Klein for stable-diffusion.cpp from Models & tools"])
         return ProviderStatus(True, "0.23.0", mflux_bin(), message=f"MFLUX ready ({mflux_bin()})")
 
     def run(self, ctx: StageContext) -> StageOutput:

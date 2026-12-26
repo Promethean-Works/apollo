@@ -73,7 +73,7 @@ class BackView(MfluxFlux2):
         if chosen is None:
             return ProviderStatus(False, missing=[
                 "no picture engine that edits: install mflux into ~/.venv/mlx315/bin, or FLUX.2 Klein for "
-                "stable-diffusion.cpp from Models and dependencies"])
+                "stable-diffusion.cpp from Models & tools"])
         return ProviderStatus(True, "1", chosen, message=f"{self.model_name} edit ready ({chosen})")
 
     def run(self, ctx: StageContext) -> StageOutput:

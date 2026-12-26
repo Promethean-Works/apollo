@@ -165,7 +165,7 @@ def main() -> int:
     args = ap.parse_args()
     model = "qwen" if args.qwen else "flux"
     if args.qwen and not optin.accepted("qwen-image"):
-        print("Approve the Qwen-Image licence first: Models and dependencies, Read terms.")
+        print("Approve the Qwen-Image licence first: Models & tools, Read terms.")
         return 1
     if not args.yes:
         what = "Qwen-Image 2.1 weights (Qwen Research License)" if args.qwen else "FLUX.2 Klein 4B weights (Apache-2.0)"

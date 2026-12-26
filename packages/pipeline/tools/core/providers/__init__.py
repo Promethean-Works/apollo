@@ -176,7 +176,7 @@ def assess(provider: Provider, hw: Hardware, status: ProviderStatus) -> Assessme
     req = provider.requirements
     needed = approval_needed(provider)
     if needed and not optin.accepted(needed.id):
-        return Assessment(UNSUPPORTED, ["off until you approve its licence warning (Models and dependencies)"])
+        return Assessment(UNSUPPORTED, ["off until you approve its licence warning (Models & tools)"])
     if provider.remote:
         why = ["remote service: runs only when you opt in for a run"]
         if req.uploads_user_data:

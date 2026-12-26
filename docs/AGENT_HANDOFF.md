@@ -19,6 +19,14 @@ use old paths (`backend/`, `app/`, `lib/server/`).
 - `~/assetfurnace` was deleted on 2026-12-26 with the owner's approval. Apollo had no links into it;
   its model files were hard links and stay. Upstream: github.com/Bingeljell/image-to-3dlab, `019edc4`.
 
+## 2026-12-26: Models & tools page (branch `feat/models-and-tools`)
+
+- "Providers" is now "Models & tools" at `/tools/`; `/providers/` forwards in the browser. Tabs:
+  Engines, Downloads, Apps. The API routes and code still say "providers".
+- `studio/connected.py` lists only apps to start or open; models and tools belong to the pipeline.
+- Verified on macOS arm64: web lint/i18n/typecheck/build, server pytest and ruff, pipeline tests, and
+  the redirect and Apps tab in headless Chromium against a temporary data folder.
+
 ## 2026-12-26: rights of imported files (branch `fix/import-rights`)
 
 - A declared `not-applicable` or `commercial-clear` is recorded as `conditional`, "declared by the

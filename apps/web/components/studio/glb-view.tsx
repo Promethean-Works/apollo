@@ -42,6 +42,19 @@ const TOGGLES = [
   ["bones", "Bones"],
 ] as const
 
+function bonesOf(root: THREE.Object3D) {
+  root.updateMatrixWorld(true)
+  const bones: { name: string; point: [number, number, number] }[] = []
+  root.traverse((o) => {
+    if (!(o as THREE.Bone).isBone) return
+    const at = o.getWorldPosition(new THREE.Vector3())
+    // userData.name is the name in the file; three.js rewrites its own copy.
+    const name = (o.userData.name as string) || o.name
+    bones.push({ name, point: [at.x, at.y, at.z] })
+  })
+  return bones
+}
+
 const metres = (v: number) => `${v.toFixed(v < 10 ? 2 : 1)} m`
 
 /**
@@ -54,6 +67,7 @@ export function GlbView({
   className,
   onPick,
   marks,
+  onBones,
   tools = false,
   compare,
 }: {
@@ -61,8 +75,15 @@ export function GlbView({
   className?: string
   /** A click (not a drag) on the model, in the model's own coordinates. */
   onPick?: (point: [number, number, number]) => void
-  /** Spheres to show on the model; `size` is their radius as a share of its height. */
-  marks?: { point: [number, number, number]; size: number }[]
+  /** Spheres to show on the model; `size` is their radius as a share of its height. `through` shows
+   * one that sits inside the model, such as a joint. */
+  marks?: {
+    point: [number, number, number]
+    size: number
+    through?: boolean
+  }[]
+  /** The model's joints and where they are at rest, once it has loaded. */
+  onBones?: (bones: { name: string; point: [number, number, number] }[]) => void
   tools?: boolean
   compare?: Comparison
 }) {
@@ -82,12 +103,30 @@ export function GlbView({
   const [split, setSplit] = useState(50)
 
   // What the render loop reads: changing any of it never loads the model again.
-  const live = useRef({ look, clip, playing, split, compare, onPick, marks })
+  const live = useRef({
+    look,
+    clip,
+    playing,
+    split,
+    compare,
+    onPick,
+    marks,
+    onBones,
+  })
   const api = useRef<{ refresh: () => void; view: (v: View) => void }>(null)
   useEffect(() => {
-    live.current = { look, clip, playing, split, compare, onPick, marks }
+    live.current = {
+      look,
+      clip,
+      playing,
+      split,
+      compare,
+      onPick,
+      marks,
+      onBones,
+    }
     api.current?.refresh()
-  }, [look, clip, playing, split, compare, onPick, marks])
+  }, [look, clip, playing, split, compare, onPick, marks, onBones])
 
   const other = compare?.src
   useEffect(() => {
@@ -117,6 +156,9 @@ export function GlbView({
       opacity: 0.45,
       depthWrite: false,
     })
+    const inside = red.clone()
+    inside.depthTest = false
+    inside.opacity = 0.8
 
     let width = 1
     let height = 1
@@ -179,7 +221,7 @@ export function GlbView({
       applied = now.look
       dots.clear()
       for (const mark of now.marks ?? []) {
-        const sphere = new THREE.Mesh(dot, red)
+        const sphere = new THREE.Mesh(dot, mark.through ? inside : red)
         sphere.position.set(...mark.point)
         sphere.scale.setScalar(mark.size * (models[0]?.size.y || 1))
         dots.add(sphere)
@@ -218,6 +260,8 @@ export function GlbView({
         models.push(...found)
         const first = found[0]!
         first.scene.add(dots)
+        // Before any clip plays, so the joints are read at rest.
+        live.current.onBones?.(bonesOf(first.root))
         frame(camera, controls.target, first.box, "angle")
         api.current = {
           refresh,
@@ -257,6 +301,7 @@ export function GlbView({
       for (const model of models) model.dispose()
       dot.dispose()
       red.dispose()
+      inside.dispose()
       environment.dispose()
       pmrem.dispose()
       renderer.dispose()

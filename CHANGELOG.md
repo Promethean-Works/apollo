@@ -8,6 +8,7 @@
 
 ### Fixed
 - After a reboot, a run whose process id was reused showed as running for ever and held the queue.
+- A leftover version lock whose process id was reused no longer stops a resume.
 
 ## Unreleased: progress of pipeline runs
 

@@ -66,8 +66,8 @@ External agents start in the active project's game repository (`workspace.set_ag
 
 Plain JSON files, no database: the library stays human-inspectable, diffable and portable, and
 survives the web server. Writes go through write-to-temp-then-rename so a crash never leaves
-half-written JSON. Concurrency: one pipeline run per asset version at a time, enforced by a lock
-file created with exclusive-create.
+half-written JSON. Concurrency: one pipeline run per asset version at a time, enforced by an
+operating-system lock on a file, which the system drops when the run dies.
 
 ## 4. Main flows
 

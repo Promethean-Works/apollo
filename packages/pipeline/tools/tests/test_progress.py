@@ -5,11 +5,10 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from tools.core import pipelines
 from tools.core.assets import Library
-from tools.core.pipeline import run
+from tools.core.pipeline import Pipeline, Stage, run
 from tools.core.progress import History, Reporter, diffusion_step, engine_step
-from tools.core.providers import default_registry
+from tools.core.providers import StageOutput, default_registry
 from tools.core.storage import read_json, write_json
 
 ENGINE = """[1/6] preprocess a.png
@@ -94,11 +93,11 @@ class Estimates(unittest.TestCase):
 
     def test_the_tools_own_time_is_a_floor(self):
         reporter = self.reporter()
-        (self.root / "log").write_text(ENGINE)  # 200 s left in this part; the stage usually takes 100
+        (self.root / "log").write_text(ENGINE.replace("~200s left", "~250s left"))  # the stage usually takes 100
         row = {"id": "source", "capability": "mesh", "provider": "maker"}
         reporter.stage(row, [], [row], False, self.root / "log", engine_step)
         data = read_json(self.root / "progress.json")
-        self.assertEqual((data["remaining_s"], data["at_least"]), (300, True))
+        self.assertEqual((data["remaining_s"], data["at_least"]), (350, True))
 
     def test_the_bar_follows_the_tool_when_a_stage_overruns(self):
         reporter = self.reporter()
@@ -131,9 +130,9 @@ class InARun(unittest.TestCase):
             job.mkdir()
             lib = Library(root / "library")
             asset = lib.create("Box", "prop")
-            source = root / "no.glb"
-            params = {"source": "import", "path": str(source), "name": "Box", "engine": "godot"}
-            pipe = pipelines.get("prop-3d")
+            params = {"name": "Box"}
+            step = Stage("check", builtin=lambda state, ctx: StageOutput({}), title="Check")
+            pipe = Pipeline("one-step", "One step", "test", "", [], lambda p: [step], "check:report")
             for env, expected in (({}, False), ({"STUDIO_JOB_DIR": str(job)}, True)):
                 record = lib.new_version(asset["id"], pipe.id, params, None)
                 with mock.patch.dict(os.environ, env):

@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased: asset workspace
+
+### Added
+- The asset page is a workspace: versions, a large viewer, and decisions and stages beside it.
+- Viewer: shading modes, wireframe, grid, size and triangles, bones, set views, play and pause.
+- Compare two versions on one camera, with a divider or side by side.
+
+### Fixed
+- Draco and meshopt compressed models open.
+
 ## Unreleased: project folders and publishing
 
 ### Added

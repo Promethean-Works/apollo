@@ -5,6 +5,13 @@ use old paths (`backend/`, `app/`, `lib/server/`).
 
 **Start here: `docs/PLAN_NEXT.md`** (what is next, the owner's rules, open decisions).
 
+## 2026-12-26: asset workspace (branch `feat/asset-workspace`, on top of apollo#19)
+
+- `lib/studio/three-view.ts` (scene, shading, views) and `components/studio/glb-view.tsx`. The Draco
+  decoder is in `apps/web/public/draco`: copy it again when three.js is updated.
+- Verified in Chrome with a Draco, rigged, animated test model: loading, compare (slider, side by
+  side), clay, size, bones. Not verified: meshopt, spot fix picking after the rewrite, a real asset.
+
 ## 2026-12-26: projects are folders (branch `feat/project-folders`)
 
 - ADR 0008. Plan for the rest: `docs/KILN_PARITY.md`.

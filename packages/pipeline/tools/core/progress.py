@@ -23,6 +23,13 @@ RECENT = 20
 # A stage this far over its usual time has no believable estimate left.
 SLOW_FACTOR, SLOW_MARGIN_S = 1.25, 10
 LOG_TAIL = 200_000
+# Where each part of pixal3d.cpp and trellis.cpp sits in the stage, by the name on its `[k/n]` line.
+# Rough shares from real runs: the parts are far from equal. Anything earlier is at the start.
+ENGINE_PARTS = {"SS proj": (0.0, 0.2), "sparse-structure": (0.0, 0.2), "shape SLAT": (0.2, 0.6),
+                "shape decode": (0.6, 0.65), "texture SLAT": (0.65, 0.9), "cleaned dump": (0.9, 0.95),
+                "write": (0.9, 0.95)}
+# A cascade runs a short low-resolution pass, then the long high-resolution one.
+FIRST_PASS_SHARE = 0.3
 
 
 @dataclass
@@ -35,17 +42,23 @@ class Step:
 
 def engine_step(text: str) -> Step | None:
     """pixal3d.cpp and trellis.cpp: numbered parts `[3/6]`, each with bars of `[flow] [##..]  3/8`."""
-    heads = list(re.finditer(r"(?m)^\[(\d+)/(\d+)\]", text))
+    heads = list(re.finditer(r"(?m)^\[(\d+)/(\d+)\](.*)$", text))
     if not heads:
         return None
-    part, parts = int(heads[-1][1]), int(heads[-1][2])
+    part, parts, name = int(heads[-1][1]), int(heads[-1][2]), heads[-1][3]
     if not 0 < part <= parts:
         return None
     flows = re.findall(r"\[flow\] \[[#.]*\]\s*(\d+)/(\d+)(?:\s+[\d.]+s\s+~(\d+)s left)?", text[heads[-1].end():])
     done, total, left = flows[-1] if flows else (0, 0, "")
     done, total = int(done), int(total)
     detail = f"part {part} of {parts}" + (f", step {done} of {total}" if total else "")
-    return Step((part - 1 + (done / total if total else 0)) / parts, detail, float(left) if left else None)
+    start, end = next((span for key, span in ENGINE_PARTS.items() if key in name), (0.0, 0.0))
+    within = done / total if total else 0.0
+    if "cascade" in name:
+        passes = sum(1 for flow in flows if flow[0] == "0")  # each pass opens with a bar at 0
+        within = (FIRST_PASS_SHARE + (1 - FIRST_PASS_SHARE) * within if passes > 1
+                  else FIRST_PASS_SHARE * within)
+    return Step(start + (end - start) * within, detail, float(left) if left else None)
 
 
 def diffusion_step(text: str) -> Step | None:
@@ -159,8 +172,10 @@ class Reporter:
         slow = now.usual is not None and elapsed > now.usual * SLOW_FACTOR + SLOW_MARGIN_S
         total = sum(t or 0 for t in now.before) + now.usual + sum(now.after) if known else 0
         if total > 0:
-            # By time: stop short of the stage's end until it really ends.
-            fraction = (sum(t or 0 for t in now.before) + min(elapsed, now.usual * 0.95)) / total
+            # Where the tool says it is; without that, by time, stopping short of the stage's end.
+            # Time alone would leave the bar still for as long as a stage overruns.
+            within = step.fraction if step else min(elapsed / now.usual, 0.95) if now.usual else 0
+            fraction = (sum(t or 0 for t in now.before) + within * now.usual) / total
         else:
             fraction = (now.index - 1 + (step.fraction if step else 0)) / now.count
         self._furthest = max(self._furthest, min(fraction, 0.99))  # never goes back

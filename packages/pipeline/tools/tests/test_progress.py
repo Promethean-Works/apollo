@@ -16,6 +16,8 @@ ENGINE = """[1/6] preprocess a.png
 [3/6] shape SLAT flow (LR 512 -> upsample -> HR 1024 cascade)
       [flow] [....................]  0/8    0.0s  starting
       [flow] [####################]  8/8   16.0s  ~0s left
+      [flow] [....................]  0/8    0.0s  starting
+      [flow] [##########..........]  4/8  400.0s  ~400s left
 [5/6] texture SLAT flow (HR 1024)
       [flow] [..........]  0/8    0.0s  starting
       [flow] [#####.....]  4/8  200.0s  ~200s left
@@ -33,10 +35,18 @@ class Parsers(unittest.TestCase):
     def test_engine(self):
         step = engine_step(ENGINE)
         self.assertEqual(step.detail, "part 5 of 6, step 4 of 8")
-        self.assertAlmostEqual(step.fraction, 0.75)
+        self.assertAlmostEqual(step.fraction, 0.65 + 0.25 * 0.5)
         self.assertEqual(step.left_s, 200)
         self.assertEqual(engine_step("[4/6] shape decode\n").detail, "part 4 of 6")
         self.assertIsNone(engine_step("[0/6] Pixal3D single view\nggml_init\n"))
+
+    def test_engine_never_goes_back_and_moves_with_every_step(self):
+        """The two passes of a cascade restart their step count; the position must not."""
+        lines = ENGINE.splitlines(keepends=True)
+        seen = [step.fraction for n in range(1, len(lines) + 1) if (step := engine_step("".join(lines[:n])))]
+        self.assertEqual(seen, sorted(seen))
+        shape = ENGINE[:ENGINE.index("[5/6]")]
+        self.assertAlmostEqual(engine_step(shape).fraction, 0.2 + 0.4 * (0.3 + 0.7 * 0.5))
 
     def test_diffusion_ignores_weight_loading(self):
         loading = "Loading weights: 100%|##| 754/754 [00:00<00:00]\n"
@@ -90,6 +100,17 @@ class Estimates(unittest.TestCase):
         data = read_json(self.root / "progress.json")
         self.assertEqual((data["remaining_s"], data["at_least"]), (300, True))
 
+    def test_the_bar_follows_the_tool_when_a_stage_overruns(self):
+        reporter = self.reporter()
+        log = self.root / "log"
+        row = {"id": "source", "capability": "mesh", "provider": "maker"}
+        log.write_text(ENGINE[:ENGINE.index("[5/6]")])
+        reporter.stage(row, [], [], False, log, engine_step)
+        with mock.patch("tools.core.progress.time.monotonic", return_value=time.monotonic() + 5000):
+            before = reporter.snapshot()["fraction"]
+            log.write_text(ENGINE)
+            self.assertGreater(reporter.snapshot()["fraction"], before)
+
     def test_no_history_means_no_estimate(self):
         reporter = self.reporter()
         (self.root / "log").write_text(ENGINE)
@@ -99,7 +120,7 @@ class Estimates(unittest.TestCase):
         data = read_json(self.root / "progress.json")
         self.assertIsNone(data["remaining_s"])
         self.assertEqual(data["detail"], "part 5 of 6, step 4 of 8")
-        self.assertEqual(data["fraction"], 0.75)
+        self.assertEqual(data["fraction"], 0.775)
 
 
 class InARun(unittest.TestCase):

@@ -61,6 +61,9 @@ second (`tools/core/progress.py`); the server shows it and never guesses its own
 and how many the run has, what the tool's log says (`Provider.progress`: Pixal3D and TRELLIS.2 parts
 and steps, FLUX sampler steps) and an estimate.
 
+The bar follows the tool where it reports steps (`ENGINE_PARTS` holds rough shares for the engine's
+parts), and the usual time where it does not.
+
 The estimate is the median of the latest 20 `seconds` of each stage in the library's `version.json`
 files, matched by stage and tool, then by tool. It is left out when a stage still to run has never run
 there, and replaced by "taking longer than usual" once a stage is well past its median. It stops at the

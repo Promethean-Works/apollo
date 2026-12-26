@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased: Models & tools page
+
+### Changed
+- "Providers" is now **Models & tools** at `/tools/` (`/providers/` forwards there), with the tabs
+  Engines, Downloads and Apps.
+- Apps lists only what you start or open: Kiln Studio, AssetFurnace, Unreal Editor and NgenSprite.
+  Blender, FLUX.2 klein, ACE-Step, KILN, PAGAN and SEGAN were repeats of entries under Engines.
+
 ## Unreleased: rights of imported files
 
 ### Fixed

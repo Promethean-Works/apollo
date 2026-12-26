@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased: pipeline interpreter
+
+### Fixed
+- The pipeline runs with the server's own Python, not the first `python3` on `PATH`, which on
+  macOS can be 3.9 and made Assets and Reviews fail.
+- The server log says why a studio request was refused.
+
 ## Unreleased: progress of pipeline runs
 
 ### Added

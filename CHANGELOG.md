@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased: website fixes, 2026-12-26
+
+### Fixed
+- The site's placeholder screenshots are real captures, and its social preview image exists.
+- The docs page no longer scrolls sideways on a phone.
+
 ## Unreleased: music and sound effects
 
 ### Added

@@ -113,3 +113,5 @@ Agents may write Blender scripts to make and change models, within the limits of
 
 - **Phase 1:** open folder, recent folders, one project per tab, assets in the folder, copying an
   old library in. Open: adding model files that are already in the folder as assets.
+- **Phase 2:** one page per asset with the versions, a viewer (Draco and meshopt models, shading
+  modes, wireframe, size, bones, set views, animation) and compare on one camera.

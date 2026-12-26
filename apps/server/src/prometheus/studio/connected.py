@@ -52,10 +52,9 @@ def _state(found: bool) -> str:
 def integrations(project: Project) -> list[dict]:
     kiln = kiln_url(project)
     kiln_up = bool(kiln) and _port(int(kiln.rsplit(":", 1)[1]))
-    furnace = _folder("APOLLO_ASSETFURNACE_DIR", "assetfurnace")
     ace = _folder("APOLLO_ACESTEP_DIR", "ACE-Step-1.5")
     mlx = Path.home() / ".venv" / "mlx315" / "bin"
-    furnace_up, sprite_up, unreal_up = _port(8777), _port(7860), _port(8737)
+    sprite_up, unreal_up = _port(7860), _port(8737)
     blender = _version("blender")
     tools = [
         _tool(
@@ -66,15 +65,6 @@ def integrations(project: Project) -> list[dict]:
             f"Serving at {kiln}" if kiln_up else "Not running for this project",
             url=kiln if kiln_up else None,
             start="/kiln studio (in Claude Code), from the game repository",
-        ),
-        _tool(
-            "assetfurnace",
-            "AssetFurnace",
-            "Pixal3D picture-to-3D engine, finish, rig, skins",
-            "running" if furnace_up else _state(furnace.is_dir()),
-            "Viewer on port 8777" if furnace_up else str(furnace),
-            url="http://127.0.0.1:8777" if furnace_up else None,
-            start=str(furnace / "lab"),
         ),
         _tool(
             "unreal",

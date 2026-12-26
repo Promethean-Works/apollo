@@ -1,5 +1,39 @@
 # Changelog
 
+## Unreleased: the rest of the AssetFurnace features
+
+### Added
+- "Reduce by" (`cleanup`): rebuild a model with baked textures on purpose, or as quads (QuadriFlow).
+- Lower levels of detail get their own textures, with the relief they lost in a normal map
+  (`lod_bake`, on by default; levels made before looked different).
+- Compressed `.web.glb` copies with gltfpack (`web_copy`; install gltfpack from Models and
+  dependencies).
+- "Move joints" on a rigged character: shift joints, and the motions play again as a new version
+  (`joint_version`, `joints`). The mesh and skin weights are unchanged.
+- FLUX.2 Klein through stable-diffusion.cpp, for drawing pictures without MLX (Windows, Linux).
+  **Never run with its weights.**
+- Stable Fast 3D as an image-to-3D model (`provider.source=sf3d`, Apple Silicon), off until you agree
+  to Stability's licence. **Never run by Apollo**: the weights are gated and were not downloaded.
+- Qwen-Image 2.1 as a second picture model (`picture_model=qwen`), off until you approve its licence
+  warning. **Never run with its weights.**
+- Hunyuan3D 2.1 on Linux with an NVIDIA or AMD card, and Stable Fast 3D on AMD. **Never built or run:
+  no such machine here.**
+- Add-ons: tools from someone else's repository, pinned to a commit, installed on Models and
+  dependencies after you read the plan, and used from a 3D prop (`source=addon`).
+- The Blender helper scripts, listed by `python -m tools blender-helpers` and `GET /blender-helpers`.
+
+### Changed
+- A licence that limits use (territory, non-commercial) no longer blocks a model. It shows a warning,
+  and the model runs once the Apollo user approves it. Output keeps its classification.
+
+### Security
+- Approving a licence or installing an add-on is a person's step: neither is an MCP tool, and the
+  command runner (which agents can use) now refuses both.
+
+### Removed
+- The AssetFurnace card under Connected apps, and a check of AssetFurnace's provenance files that
+  nothing called.
+
 ## Unreleased: interrupted runs
 
 ### Added

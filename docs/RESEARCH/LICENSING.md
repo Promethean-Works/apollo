@@ -73,6 +73,7 @@ or bundle them. nvdiffrast/nvdiffrec (NVIDIA source licence): avoid bundling.
 ## 7. How Apollo enforces this
 
 - `tools/lib/licences.py` name deny-list (to be extended: `rmbg`, `bria`, the audio and motion models above).
-- Provider licence records; `unsupported` assessment for blocking records (ADR 0004).
+- Provider licence records; a blocking record is a warning: the provider is `unsupported` until the
+  Apollo user approves it on Models and dependencies (ADR 0004, owner 2026-12-26).
 - Imports default to `unknown`; user declarations are never shown as verified.
 - Exports include `LICENSES.md` with every component and condition.

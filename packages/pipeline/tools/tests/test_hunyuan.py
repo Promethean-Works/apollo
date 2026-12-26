@@ -33,8 +33,15 @@ class HunyuanTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "does not install"):
             components.install("hunyuan3d")
 
-    def test_excluded_countries_stay_off(self):
-        for code in ("PT", "de", "GB", "uk", "EL", "KR", "EU", "Portugal", ""):
+    def test_an_excluded_country_is_warned_recorded_and_still_needs_approval(self):
+        self.assertIsNone(optin.accepted("hunyuan3d"))
+        self.assertIn("WARNING", optin.HUNYUAN3D.terms)
+        record = optin.accept("hunyuan3d", "pt")
+        self.assertEqual((record["country"], record["outside_licence"]), ("PT", True))
+        self.assertFalse(optin.accept("hunyuan3d", "BR")["outside_licence"])
+
+    def test_a_country_must_be_a_country_code(self):
+        for code in ("Portugal", "P", "12", ""):
             with self.subTest(code), self.assertRaises(ValueError):
                 optin.accept("hunyuan3d", code)
         self.assertFalse((self.root / "opt-ins.json").exists())
@@ -46,8 +53,8 @@ class HunyuanTests(unittest.TestCase):
         optin.revoke("hunyuan3d")
         self.assertEqual(assess(Hunyuan3D(), probe(), ProviderStatus(True)).level, UNSUPPORTED)
 
-    def test_a_record_naming_an_excluded_country_does_not_count(self):
-        (self.root / "opt-ins.json").write_text('{"hunyuan3d": {"country": "FR"}}')
+    def test_a_record_without_a_country_does_not_count(self):
+        (self.root / "opt-ins.json").write_text('{"hunyuan3d": {"country": ""}}')
         self.assertIsNone(optin.accepted("hunyuan3d"))
 
     def test_its_output_stays_marked_and_nothing_else_is_unblocked(self):
@@ -55,7 +62,8 @@ class HunyuanTests(unittest.TestCase):
         self.assertIn("territory-restricted", classes)
         optin.accept("hunyuan3d", "US")
         others = [p for p in default_registry().all() if getattr(p, "opt_in", None)]
-        self.assertEqual([p.id for p in others], ["hunyuan3d"])
+        self.assertEqual([p.id for p in others], ["hunyuan3d", "sf3d", "qwen-image", "qwen-views"])
+        self.assertIsNone(optin.accepted("sf3d"))          # agreeing to one model turns on no other
 
     def test_it_runs_the_shape_then_the_paint(self):
         """No model here: the two processes are stood in for, to check what they are given."""
